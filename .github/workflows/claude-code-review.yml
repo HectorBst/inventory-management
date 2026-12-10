@@ -1,0 +1,48 @@
+# Posts an automatic code review on every pull request opened from a branch of this repository.
+#
+# Needed before it works (done by the repository owner, not by this file):
+#   1. Install the Claude GitHub app on this repository: https://github.com/apps/claude
+#   2. Add the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+#
+# Pull requests from forks are skipped: GitHub gives them no secrets, so the job could only fail.
+# Actions are pinned by commit SHA (the comment names the release).
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+
+      - name: Review the pull request
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request against the conventions in CLAUDE.md and client/CLAUDE.md:
+            Composition API with setup(), unique v-for keys (never the index), validated dates,
+            strings translated through t() in en and ja, shared filters applied to every data call,
+            no console.log, and tests under tests/backend for backend changes.
+            This repository and its forks are public: flag any credential, internal hostname or
+            private registry URL. Report correctness and security problems first; leave style
+            to the formatter.
+
+            Use inline comments for specific issues and one top-level comment for the summary.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
