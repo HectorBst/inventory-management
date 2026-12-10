@@ -15,7 +15,8 @@
           <div class="budget-amount">{{ formattedBudget }}</div>
         </div>
 
-        <!-- @input only fires on user interaction, so setting the budget programmatically on mount does not schedule a second request -->
+        <!-- @input only fires on user interaction, so setting the budget programmatically on mount does not schedule a second request.
+             Locked while an order is in flight: a slider move would clear the confirmation that the response then restores. -->
         <input
           id="restocking-budget"
           v-model.number="budget"
@@ -27,6 +28,7 @@
           :aria-valuetext="formattedBudget"
           aria-describedby="restocking-budget-hint"
           :style="{ '--fill': `${fillPercent}%` }"
+          :disabled="submitting"
           @input="onSliderInput"
         />
         <div class="budget-scale" aria-hidden="true">
@@ -388,6 +390,11 @@ export default {
   background: transparent;
   cursor: pointer;
   margin: 0;
+}
+
+.budget-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .budget-slider:focus-visible {
