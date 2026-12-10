@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Catalyst Components</title>
+<meta name="claude:search" content="Fiche d'architecture d'une application de gestion de stocks : un frontend Vue 3 qui interroge une API FastAPI en lecture seule, alimentée par des fichiers JSON chargés en mémoire. Un grand schéma montre le parcours d'une requête filtrée du navigateur aux données et retour, suivi de la pile technique, de la carte des routes et des écarts relevés dans le code. Sobre, gris ardoise et bleu, comme un document d'architecture technique.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work : fiche d'architecture technique, lue par une équipe qui reprend le code
+   IDEA la planche d'architecture d'un dossier technique, dans le design system de l'appli (ardoise, bleu)
+   PICTURE un schéma en trois zones (navigateur, API, données) traversé par le parcours bleu d'une requête filtrée, aller et retour, avec les écarts en pointillés
+   COLOUR blanc, encre ardoise #0f172a, filets #e2e8f0, bleu parcours #2563eb, rouge #dc2626 et ambre #b45309 pour les écarts ; nuit #0b1120
+   TYPE Inter pour tout, JetBrains Mono pour fichiers et routes
+   LAYOUT titre et conclusion en haut, chiffres clés à droite ; schéma pleine largeur dessous ; sections à deux colonnes puis une ; tout empilé sous 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1120);--ink:light-dark(#0f172a,#e2e8f0);--mute:light-dark(#64748b,#94a3b8);--rule:light-dark(#e2e8f0,#1e293b);--panel:light-dark(#f8fafc,#111a2e);--zA:light-dark(#f1f5f9,#0f1a30);--zB:light-dark(#eef2ff,#131c38);--zC:light-dark(#f8fafc,#0e1628);--box:light-dark(#ffffff,#16213a);--blue:light-dark(#2563eb,#60a5fa);--red:light-dark(#dc2626,#f87171);--amber:light-dark(#b45309,#fbbf24);--green:light-dark(#15803d,#4ade80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:2px solid var(--ink)}
+.kpi{padding:12px 0 10px;border-bottom:1px solid var(--rule)}
+.kpi:nth-child(odd){padding-right:16px}
+.kpi b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.warn b{color:var(--red)}
+nav.scroll{display:flex;gap:20px;border-block:1px solid var(--rule);padding:10px max(5vw,16px);font-size:14px;white-space:nowrap;background:var(--bg)}
+nav.scroll a{color:var(--mute);text-decoration:none;flex:none}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--blue)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.scroll{overflow-x:auto}
+figure{margin:0}
+.diagram{border:1px solid var(--rule);border-radius:12px;background:var(--panel)}
+.diagram svg{display:block;width:100%;min-width:980px;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:90ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid var(--blue);vertical-align:middle;margin-right:6px}
+.legend i.r{border-top:2px dashed var(--red)}
+.legend i.a{border-top:2px dashed var(--amber)}
+.legend i.n{border-top:1.5px solid var(--mute)}
+svg text{fill:var(--ink);font-family:Inter,system-ui,sans-serif}
+svg .zt{font-size:19px;font-weight:700}
+svg .zs,svg .sub{fill:var(--mute);font-size:13px}
+svg .nm{font-size:14px;font-weight:600}
+svg .ln{fill:var(--mute);font-size:13px;font-weight:600}
+svg .lbl{font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:5px}
+svg .lbl.b{fill:var(--blue);font-weight:600}
+svg .lbl.r{fill:var(--red)}
+svg .lbl.a{fill:var(--amber)}
+svg .cnt{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+svg .fn{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px}
+svg .z{stroke:none}
+svg .zA{fill:var(--zA)}
+svg .zB{fill:var(--zB)}
+svg .zC{fill:var(--zC)}
+svg .bx{fill:var(--box);stroke:var(--rule);stroke-width:1.5}
+svg .bx.k{stroke:var(--blue);stroke-width:2}
+svg .bx.r{stroke:var(--red);stroke-dasharray:6 4}
+svg .bx.a{stroke:var(--amber);stroke-dasharray:6 4}
+svg .rt{stroke:var(--blue);stroke-width:3;fill:none}
+svg .nt{stroke:var(--mute);stroke-width:1.5;fill:none}
+svg .er{stroke:var(--red);stroke-width:2;stroke-dasharray:7 5;fill:none}
+svg .ea{stroke:var(--amber);stroke-width:2;stroke-dasharray:7 5;fill:none}
+svg .mb{fill:var(--blue)}
+svg .mn{fill:var(--mute)}
+svg .mr{fill:var(--red)}
+svg .ma{fill:var(--amber)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.sec{border-top:1px solid var(--rule)}
+.sec>.wrap>p.intro{color:var(--mute);margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:600;color:var(--mute);text-align:left;padding:8px 10px 8px 0;border-bottom:2px solid var(--ink)}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.miss td{color:var(--red)}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.tag.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.tag.a{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.tag.g{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+ol.steps{margin:0;padding-left:1.4em}
+ol.steps li{margin-bottom:12px;padding-left:4px}
+ol.steps li::marker{font-weight:700;color:var(--blue)}
+.find{display:grid;gap:0}
+.find article{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.find article p{margin:4px 0 0}
+.find h3{font-size:16px}
+pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:0 0 12px;overflow-x:auto;font-size:14px}
+.copy{float:right;font:600 13px Inter,sans-serif;color:var(--blue);background:none;border:1px solid var(--rule);border-radius:6px;padding:6px 10px;min-height:36px;cursor:pointer}
+.copy:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.foot{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.top,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}.find article{grid-template-columns:minmax(0,1fr);gap:4px}.lead{font-size:17px}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Architecture de Catalyst Components</h1>
+      <p class="lead">Une application monopage Vue 3 interroge une API FastAPI en lecture seule. Les données sont sept fichiers JSON chargés en mémoire au démarrage, puis filtrés en Python à chaque requête : il n'y a ni base de données ni écriture.</p>
+      <p class="foot">Établi le 10 décembre 2026 à partir du code de la branche <code>new_features</code> (fork de <code>beck-source/inventory-management</code>).</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>14</b><span>routes GET dans <code>main.py</code></span></div>
+      <div class="kpi"><b>6 + 1</b><span>vues routées, plus une orpheline</span></div>
+      <div class="kpi"><b>7</b><span>fichiers JSON, seul stockage</span></div>
+      <div class="kpi"><b>40</b><span>tests pytest, tous verts</span></div>
+      <div class="kpi warn"><b>6</b><span>méthodes d'<code>api.js</code> sans route</span></div>
+      <div class="kpi"><b>0</b><span>base de données, 0 écriture</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#schema">Schéma</a><a href="#parcours">Parcours d'une requête</a><a href="#pile">Pile technique</a><a href="#routes">Routes de l'API</a><a href="#vues">Vues et données</a><a href="#ecarts">Écarts relevés</a><a href="#lancer">Lancer et tester</a>
+</nav>
+
+<section class="band" id="schema">
+  <div class="wrap">
+    <figure>
+      <div class="diagram scroll">
+        <svg viewBox="0 0 1320 640" role="img" aria-label="Schéma d'architecture : le navigateur Vue 3 envoie une requête GET filtrée à l'API FastAPI, qui filtre en mémoire les listes chargées depuis sept fichiers JSON, valide la réponse avec Pydantic et renvoie du JSON que la vue transforme en indicateurs. Deux écarts : des appels vers des routes absentes et une vue qui contourne le client API.">
+          <defs>
+            <marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="mn" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="mr" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="z zA" x="0" y="0" width="580" height="640"/>
+          <rect class="z zB" x="580" y="0" width="380" height="640"/>
+          <rect class="z zC" x="960" y="0" width="360" height="640"/>
+          <text class="zt" x="20" y="40">Navigateur</text><text class="zs" x="20" y="62">Vue 3, vue-router, Vite : port 3000</text>
+          <text class="zt" x="604" y="40">API</text><text class="zs" x="604" y="62">FastAPI, Uvicorn : port 8001</text>
+          <text class="zt" x="984" y="40">Données</text><text class="zs" x="984" y="62">server/data, en mémoire</text>
+
+          <text class="ln" x="20" y="104">Aller : requête filtrée</text>
+          <rect class="bx" x="20" y="122" width="124" height="56" rx="8"/><text class="nm" x="32" y="146">FilterBar.vue</text><text class="sub" x="32" y="166">4 listes</text>
+          <rect class="bx" x="162" y="122" width="124" height="56" rx="8"/><text class="nm" x="174" y="146">useFilters</text><text class="sub" x="174" y="166">refs partagées</text>
+          <rect class="bx" x="304" y="122" width="124" height="56" rx="8"/><text class="nm" x="316" y="146">Vue active</text><text class="sub" x="316" y="166">watch, load()</text>
+          <rect class="bx k" x="446" y="122" width="124" height="56" rx="8"/><text class="nm" x="458" y="146">api.js</text><text class="sub" x="458" y="166">axios, query</text>
+          <rect class="bx k" x="606" y="122" width="150" height="56" rx="8"/><text class="nm" x="618" y="146">Route GET</text><text class="sub fn" x="618" y="166">/api/orders…</text>
+          <rect class="bx" x="786" y="122" width="150" height="56" rx="8"/><text class="nm" x="798" y="146">apply_filters</text><text class="sub" x="798" y="166">+ filter_by_month</text>
+          <rect class="bx" x="984" y="122" width="312" height="56" rx="8"/><text class="nm" x="996" y="146">mock_data.py</text><text class="sub" x="996" y="166">9 objets Python, en mémoire</text>
+          <line class="rt" x1="146" y1="150" x2="158" y2="150" marker-end="url(#mb)"/>
+          <line class="rt" x1="288" y1="150" x2="300" y2="150" marker-end="url(#mb)"/>
+          <line class="rt" x1="430" y1="150" x2="442" y2="150" marker-end="url(#mb)"/>
+          <line class="rt" x1="572" y1="150" x2="602" y2="150" marker-end="url(#mb)"/>
+          <text class="lbl b" x="585" y="112" text-anchor="middle">HTTP GET</text>
+          <line class="rt" x1="758" y1="150" x2="782" y2="150" marker-end="url(#mb)"/>
+          <line class="rt" x1="938" y1="150" x2="980" y2="150" marker-end="url(#mb)"/>
+          <text class="lbl b" x="960" y="112" text-anchor="middle">parcourt</text>
+
+          <line class="nt" x1="1140" y1="232" x2="1140" y2="184" marker-end="url(#mn)"/>
+          <text class="lbl" x="1150" y="212">lus au démarrage</text>
+          <g class="fn">
+            <rect class="bx" x="984" y="240" width="150" height="36" rx="6"/><text x="994" y="263">inventory</text><text class="cnt" x="1124" y="263" text-anchor="end">32</text>
+            <rect class="bx" x="984" y="284" width="150" height="36" rx="6"/><text x="994" y="307">orders</text><text class="cnt" x="1124" y="307" text-anchor="end">250</text>
+            <rect class="bx" x="984" y="328" width="150" height="36" rx="6"/><text x="994" y="351">demand_forecasts</text><text class="cnt" x="1124" y="351" text-anchor="end">9</text>
+            <rect class="bx" x="984" y="372" width="150" height="36" rx="6"/><text x="994" y="395">backlog_items</text><text class="cnt" x="1124" y="395" text-anchor="end">4</text>
+            <rect class="bx" x="1146" y="240" width="150" height="36" rx="6"/><text x="1156" y="263">transactions</text><text class="cnt" x="1286" y="263" text-anchor="end">56</text>
+            <rect class="bx" x="1146" y="284" width="150" height="36" rx="6"/><text x="1156" y="307">spending</text><text class="cnt" x="1286" y="307" text-anchor="end">3 blocs</text>
+            <rect class="bx" x="1146" y="328" width="150" height="36" rx="6"/><text x="1156" y="351">purchase_orders</text><text class="cnt" x="1286" y="351" text-anchor="end">0</text>
+          </g>
+          <text class="sub" x="984" y="452">Aucune route n'écrit :</text>
+          <text class="sub" x="984" y="472">un redémarrage recharge</text>
+          <text class="sub" x="984" y="492">les fichiers d'origine.</text>
+
+          <text class="ln" x="20" y="372">Retour : réponse</text>
+          <line class="rt" x1="861" y1="180" x2="861" y2="388" marker-end="url(#mb)"/>
+          <text class="lbl b" x="871" y="290">liste filtrée</text>
+          <rect class="bx" x="786" y="392" width="150" height="56" rx="8"/><text class="nm" x="798" y="416">response_model</text><text class="sub" x="798" y="436">Pydantic valide</text>
+          <line class="rt" x1="784" y1="420" x2="432" y2="420" marker-end="url(#mb)"/>
+          <text class="lbl b" x="604" y="410" text-anchor="middle">JSON</text>
+          <rect class="bx" x="304" y="392" width="124" height="56" rx="8"/><text class="nm" x="316" y="416">computed</text><text class="sub" x="316" y="436">ref, KPI dérivés</text>
+          <line class="rt" x1="302" y1="420" x2="290" y2="420" marker-end="url(#mb)"/>
+          <rect class="bx" x="162" y="392" width="124" height="56" rx="8"/><text class="nm" x="174" y="416">Rendu</text><text class="sub" x="174" y="436">tableaux, SVG</text>
+          <line class="nt" x1="366" y1="180" x2="366" y2="388" stroke-dasharray="2 5"/>
+          <text class="lbl" x="376" y="290">même vue</text>
+
+          <text class="ln" x="20" y="496">Écarts relevés</text>
+          <rect class="bx" x="20" y="508" width="124" height="44" rx="8"/><text class="nm" x="32" y="535">App.vue</text>
+          <line class="er" x1="146" y1="530" x2="602" y2="530" marker-end="url(#mr)"/>
+          <text class="lbl r" x="372" y="520" text-anchor="middle">tâches, bons de commande</text>
+          <rect class="bx r" x="606" y="508" width="150" height="44" rx="8"/><text class="nm" x="618" y="528" style="fill:var(--red)">Routes absentes</text><text class="sub fn" x="618" y="545">404</text>
+          <rect class="bx" x="20" y="568" width="124" height="44" rx="8"/><text class="nm" x="32" y="595">Reports.vue</text>
+          <line class="ea" x1="146" y1="590" x2="602" y2="590" marker-end="url(#ma)"/>
+          <text class="lbl a" x="372" y="580" text-anchor="middle">axios direct, sans api.js ni filtres</text>
+          <rect class="bx a" x="606" y="568" width="150" height="44" rx="8"/><text class="nm fn" x="618" y="595">/api/reports/*</text>
+        </svg>
+      </div>
+      <figcaption>Le parcours bleu suit une requête de la page Orders avec un filtre de site et de période : la vue appelle <code>api.js</code>, l'API filtre les listes déjà en mémoire puis valide la réponse avec Pydantic, et la vue dérive ses indicateurs dans des propriétés calculées. En pointillés, les deux chemins qui s'écartent de ce modèle.</figcaption>
+      <div class="legend"><span><i></i>parcours nominal</span><span><i class="n"></i>chargement au démarrage</span><span><i class="r"></i>appel vers une route inexistante</span><span><i class="a"></i>contournement du client API</span></div>
+    </figure>
+  </div>
+</section>
+
+<section class="band sec" id="parcours">
+  <div class="wrap cols">
+    <div>
+      <h2>Une requête filtrée traverse six étapes</h2>
+      <p class="intro">Exemple : sur Orders, on choisit le site Tokyo et la période Q1-2025.</p>
+      <ol class="steps">
+        <li><code>FilterBar.vue</code> écrit dans <code>useFilters</code>, dont les quatre refs sont déclarées au niveau du module : toutes les vues partagent le même état.</li>
+        <li><code>Orders.vue</code> surveille ces refs avec <code>watch</code> et rappelle <code>loadOrders()</code>, qui passe <code>getCurrentFilters()</code> à <code>api.getOrders()</code>. Le filtre « Location » devient <code>warehouse</code>, la période devient <code>month</code>.</li>
+        <li><code>api.js</code> retire les valeurs <code>all</code> et envoie <code>GET /api/orders?warehouse=Tokyo&amp;month=Q1-2025</code> vers <code>http://localhost:8001</code>, adresse codée en dur.</li>
+        <li><code>get_orders</code> applique <code>apply_filters</code> (site exact, catégorie et statut sans casse), puis <code>filter_by_month</code>, qui traduit Q1-2025 en trois mois via <code>QUARTER_MAP</code> et cherche ces mois dans <code>order_date</code>.</li>
+        <li><code>response_model=List[Order]</code> valide chaque commande et FastAPI sérialise la liste en JSON.</li>
+        <li>La vue range la liste brute dans une ref ; totaux, comptes et statuts sont des propriétés calculées, puis le gabarit les affiche.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Les filtres ne s'appliquent pas partout</h2>
+      <p class="intro">Chaque vue ne surveille qu'une partie des quatre filtres, et deux routes sur quatorze seulement les acceptent tous.</p>
+      <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Vue (onglet)</th><th>Filtres suivis</th><th>Effet</th></tr></thead>
+        <tbody>
+          <tr><td>Overview</td><td>les 4</td><td><span class="tag g">côté API</span></td></tr>
+          <tr><td>Orders</td><td>les 4</td><td><span class="tag g">côté API</span></td></tr>
+          <tr><td>Inventory</td><td>site, catégorie</td><td><span class="tag g">côté API</span></td></tr>
+          <tr><td>Demand Forecast</td><td>site, catégorie</td><td><span class="tag a">API sans filtre</span></td></tr>
+          <tr><td>Finance</td><td>période</td><td><span class="tag a">API sans filtre</span></td></tr>
+          <tr><td>Reports</td><td>aucun</td><td><span class="tag r">ignorés</span></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="foot" style="margin-top:12px">Les stocks n'ont pas de dimension temporelle : <code>CLAUDE.md</code> indique déjà que l'inventaire ne se filtre pas par mois. Finance appelle <code>/api/orders</code> sans paramètre, et <code>/api/demand</code> comme <code>/api/spending/*</code> n'en acceptent aucun.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="pile">
+  <div class="wrap">
+    <h2>La pile tient en cinq dépendances par côté</h2>
+    <p class="intro">Versions résolues dans cette session. Ni <code>package-lock.json</code> ni <code>uv.lock</code> ne sont versionnés, donc une nouvelle installation peut en tirer d'autres.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Couche</th><th>Technologie</th><th>Déclarée</th><th>Installée</th><th>Rôle</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend</td><td>Vue</td><td class="n">^3.4.21</td><td class="n">3.5.47</td><td>Composition API, sauf <code>Reports.vue</code> (Options API)</td></tr>
+        <tr><td>Frontend</td><td>vue-router</td><td class="n">^4.3.0</td><td class="n">4.6.5</td><td>6 routes en mode History</td></tr>
+        <tr><td>Frontend</td><td>axios</td><td class="n">^1.6.7</td><td class="n">1.22.0</td><td>appels HTTP</td></tr>
+        <tr><td>Outillage</td><td>Vite + plugin-vue</td><td class="n">^8.0.0</td><td class="n">8.4.2</td><td>serveur de dev (3000), build vers <code>client/dist</code> ; Node 20.19 ou 22.12 et plus</td></tr>
+        <tr><td>Backend</td><td>FastAPI</td><td class="n">&gt;=0.110</td><td class="n">0.166.0</td><td>routes, CORS ouvert à toutes origines</td></tr>
+        <tr><td>Backend</td><td>Pydantic</td><td class="n">&gt;=2.5</td><td class="n">2.14.4</td><td>validation des réponses (6 modèles, 4 utilisés)</td></tr>
+        <tr><td>Backend</td><td>Uvicorn</td><td class="n">&gt;=0.24</td><td class="n">0.56.0</td><td>serveur ASGI, port 8001</td></tr>
+        <tr><td>Backend</td><td>Python, uv</td><td class="n">&gt;=3.11</td><td class="n">3.15.2</td><td>environnement et dépendances</td></tr>
+        <tr><td>Tests</td><td>pytest, TestClient</td><td class="n">&gt;=8.0</td><td class="n">40 tests</td><td>API seulement, aucun test du frontend</td></tr>
+        <tr><td>Transverse</td><td>i18n maison</td><td class="n">en, ja</td><td class="n">USD, JPY</td><td>yen à taux fixe de 150 ; graphiques en SVG maison, sans bibliothèque</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="routes">
+  <div class="wrap">
+    <h2>Quatorze routes en lecture, deux appelées sans exister</h2>
+    <p class="intro">Toutes les routes déclarées sont des <code>GET</code>. Les deux dernières lignes sont appelées par le frontend mais n'existent pas dans <code>main.py</code>.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Route</th><th>Filtres</th><th>Source</th><th>Appelée par</th></tr></thead>
+      <tbody>
+        <tr><td><code>/api/inventory</code></td><td>warehouse, category</td><td>inventory</td><td>Overview, Inventory, Demand, Backlog</td></tr>
+        <tr><td><code>/api/inventory/{id}</code></td><td>aucun</td><td>inventory</td><td>aucune vue</td></tr>
+        <tr><td><code>/api/orders</code></td><td>les 4</td><td>orders</td><td>Overview, Orders, Finance</td></tr>
+        <tr><td><code>/api/orders/{id}</code></td><td>aucun</td><td>orders</td><td>aucune vue</td></tr>
+        <tr><td><code>/api/dashboard/summary</code></td><td>les 4</td><td>inventory, orders, backlog</td><td>Overview</td></tr>
+        <tr><td><code>/api/demand</code></td><td>aucun</td><td>demand_forecasts</td><td>Demand</td></tr>
+        <tr><td><code>/api/backlog</code></td><td>aucun</td><td>backlog_items, purchase_orders</td><td>Overview, Backlog</td></tr>
+        <tr><td><code>/api/spending/*</code> (4 routes)</td><td>aucun</td><td>spending, transactions</td><td>Finance</td></tr>
+        <tr><td><code>/api/reports/*</code> (2 routes)</td><td>aucun</td><td>orders, agrégés à la volée</td><td>Reports, en axios direct</td></tr>
+        <tr><td><code>/</code></td><td>aucun</td><td>aucune</td><td>message de version</td></tr>
+        <tr class="miss"><td><code>/api/tasks</code></td><td>GET, POST, DELETE, PATCH</td><td>absente</td><td>App.vue, à chaque chargement</td></tr>
+        <tr class="miss"><td><code>/api/purchase-orders</code></td><td>GET, POST</td><td>absente</td><td><code>api.js</code>, sans appelant actif</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="vues">
+  <div class="wrap cols">
+    <div>
+      <h2>Six onglets, une vue orpheline</h2>
+      <p class="intro">L'onglet « Finance » affiche <code>Spending.vue</code>. Les modales et la barre de filtres sont dans <code>components/</code>.</p>
+      <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Vue</th><th>Route</th><th>Appels</th></tr></thead>
+        <tbody>
+          <tr><td>Dashboard.vue</td><td><code>/</code></td><td>summary, orders, inventory, backlog</td></tr>
+          <tr><td>Inventory.vue</td><td><code>/inventory</code></td><td>inventory</td></tr>
+          <tr><td>Orders.vue</td><td><code>/orders</code></td><td>orders</td></tr>
+          <tr><td>Spending.vue</td><td><code>/spending</code></td><td>spending (4), orders</td></tr>
+          <tr><td>Demand.vue</td><td><code>/demand</code></td><td>demand, inventory</td></tr>
+          <tr><td>Reports.vue</td><td><code>/reports</code></td><td>reports (2), en direct</td></tr>
+          <tr class="miss"><td>Backlog.vue</td><td>aucune</td><td>backlog, inventory</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="foot" style="margin-top:12px">Trois composables portent l'état transverse : <code>useFilters</code> (filtres), <code>useI18n</code> (langue mémorisée dans localStorage, devise déduite) et <code>useAuth</code> (utilisateur fictif « John Doe » et ses tâches).</p>
+    </div>
+    <div>
+      <h2>Les commandes pèsent 71 % des données</h2>
+      <p class="intro">Enregistrements par fichier de <code>server/data/</code>, hors <code>spending.json</code> (3 tableaux de 8, 12 et 4 entrées).</p>
+      <div id="bars"></div>
+      <p class="foot" style="margin-top:12px">Les clés étrangères ne se recoupent pas toujours : les 4 <code>order_id</code> du backlog ne désignent aucune commande, et 8 références des prévisions comme 4 du backlog sont absentes de l'inventaire. Les références des commandes, elles, existent toutes.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="ecarts">
+  <div class="wrap">
+    <h2>Sept écarts à connaître avant de modifier le code</h2>
+    <p class="intro">Relevés à la lecture du code et en parcourant l'application ; certains sont probablement les bugs plantés de l'atelier.</p>
+    <div class="find">
+      <article><div><span class="tag r">Erreur</span></div><div><h3>Routes <code>/api/tasks</code> et <code>/api/purchase-orders</code> absentes</h3><p><code>App.vue</code> appelle <code>/api/tasks</code> à chaque chargement et reçoit une 404 ; l'erreur est rattrapée et seules les tâches fictives de <code>useAuth</code> s'affichent. Les ajouts, suppressions et bascules de tâches échouent de même.</p></div></article>
+      <article><div><span class="tag r">Erreur</span></div><div><h3>Composant <code>PurchaseOrderModal</code> introuvable</h3><p><code>Dashboard.vue</code> l'utilise (ligne 289) sans l'importer, et le fichier n'existe pas : le formulaire de bon de commande que les boutons « Create PO » doivent ouvrir ne peut pas s'afficher, et Vue le signale dans la console.</p></div></article>
+      <article><div><span class="tag a">Écart</span></div><div><h3><code>Backlog.vue</code> n'a ni route ni onglet</h3><p>La vue existe et appelle l'API, mais <code>main.js</code> ne la déclare pas : <code>/backlog</code> n'affiche rien.</p></div></article>
+      <article><div><span class="tag a">Écart</span></div><div><h3><code>Reports.vue</code> contourne <code>api.js</code></h3><p>Seule vue en Options API, elle appelle l'API avec axios et une URL en dur, et ignore la barre de filtres pourtant affichée.</p></div></article>
+      <article><div><span class="tag a">Écart</span></div><div><h3>Filtres partiellement appliqués</h3><p>Finance ne réagit qu'à la période, Demand filtre côté client, Reports ne filtre rien : le même choix de filtres ne donne pas le même périmètre d'un onglet à l'autre.</p></div></article>
+      <article><div><span class="tag a">Données</span></div><div><h3>Références croisées incohérentes</h3><p>Backlog et prévisions citent des articles absents de l'inventaire, alors que le <code>CLAUDE.md</code> du serveur demande des références valides. Conséquence visible : Demand filtre ses prévisions sur les articles de l'inventaire filtré, donc dès qu'un site ou une catégorie est choisi, au plus une prévision sur neuf peut rester.</p></div></article>
+      <article><div><span class="tag a">Config</span></div><div><h3>Adresse d'API en dur et dépendances non figées</h3><p><code>http://localhost:8001</code> est écrit dans <code>api.js</code> et <code>Reports.vue</code> ; le CORS accepte toutes les origines avec identifiants. Sans fichier de verrouillage, les versions varient d'une installation à l'autre.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="band sec" id="lancer">
+  <div class="wrap cols">
+    <div>
+      <h2>Lancer l'application</h2>
+      <p>Le script installe les dépendances au premier lancement, puis démarre les deux serveurs en arrière-plan.</p>
+      <pre><button class="copy" type="button" data-c="./scripts/start.sh">Copier</button><code>./scripts/start.sh</code></pre>
+      <p class="foot">Frontend sur le port 3000, API sur le port 8001, documentation interactive sur <code>/docs</code>. Arrêt avec <code>./scripts/stop.sh</code>.</p>
+    </div>
+    <div>
+      <h2>Lancer les tests</h2>
+      <p>Les tests utilisent l'environnement du serveur ; depuis la racine du dépôt :</p>
+      <pre><button class="copy" type="button" data-c="cd server && uv run pytest ../tests/backend -q">Copier</button><code>cd server &amp;&amp; uv run pytest ../tests/backend -q</code></pre>
+      <p class="foot">Résultat dans cette session : 40 tests passés (dashboard 13, inventaire 10, autres routes 17).</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const files = [['orders', 250], ['transactions', 56], ['inventory', 32], ['demand_forecasts', 9], ['backlog_items', 4], ['purchase_orders', 0]];
+  const max = Math.max(...files.map(f => f[1]));
+  const bars = document.getElementById('bars');
+  bars.innerHTML = files.map(([n, v]) => `<div style="display:grid;grid-template-columns:10.5em minmax(0,1fr) 3em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule)"><code>${n}</code><div style="height:12px;background:var(--rule);border-radius:3px"><div style="height:12px;width:${(v / max * 100).toFixed(1)}%;background:${n === 'orders' ? 'var(--blue)' : 'var(--mute)'};border-radius:3px"></div></div><span style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${v}</span></div>`).join('');
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copié'; }
+      catch (e) { b.textContent = 'Copie refusée'; }
+      setTimeout(() => { b.textContent = 'Copier'; }, 1600);
+    });
+  }
+  new MutationObserver(() => {
+    for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+      let i = 0, p = c;
+      while ((p = p.previousElementSibling)) i += p.colSpan;
+      c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+    }
+  }).observe(document, { childList: true, subtree: true });
+  for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+    let i = 0, p = c;
+    while ((p = p.previousElementSibling)) i += p.colSpan;
+    c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+  }
+}
+</script>
+</body>
+</html>
