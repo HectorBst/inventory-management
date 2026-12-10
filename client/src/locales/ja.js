@@ -129,7 +129,7 @@ export default {
       expectedDelivery: '予定配達日',
       actualDelivery: '実際の配達日'
     },
-    // 送信済みの在庫補充注文セクション
+    // Submitted restocking orders section
     submitted: {
       title: '送信済み注文',
       loading: '送信済み注文を読み込み中...',
@@ -214,11 +214,13 @@ export default {
     }
   },
 
-  // 在庫補充
+  // Restocking
   restocking: {
     title: '在庫補充',
     description: '予算を設定して、需要予測で不足が見込まれる品目を発注します。',
     budgetLabel: '予算（USD）',
+    // Accessible name of the slider: it contains the visible label but differs from the number field's name
+    budgetSliderLabel: '予算（USD）、スライダー',
     budgetInvalid: '{min}から{max}の間で予算を入力してください。',
     stats: {
       budget: '予算',
@@ -259,12 +261,14 @@ export default {
     orderSuccess: '注文 {orderNumber} を送信しました。配達予定日: {date}（{days}）。',
     viewInOrders: '注文で確認する',
     orderFailed: '注文を送信できませんでした。',
-    orderFailedGeneric: '注文を送信できませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    orderRefused:
+      'サーバーがこの注文を受け付けませんでした。多くの場合、推奨品目が変更されたことが原因です。品目を確認して、もう一度お試しください。',
+    orderFailedGeneric: 'APIが起動していることを確認して、もう一度お試しください。',
     daysOne: '{count}日',
     daysOther: '{count}日'
   },
 
-  // レポート
+  // Reports
   reports: {
     title: 'パフォーマンスレポート',
     description: '四半期の業績指標と月次トレンドの表示',
@@ -272,7 +276,7 @@ export default {
     loadError: 'レポートを読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
     empty: '選択したフィルターに一致する注文がありません。',
     notAvailable: '該当なし',
-    // APIの四半期コードは "Q1-2025"、月のキーは "2025-01" の形式
+    // Quarter codes from the API look like "Q1-2025"; month keys like "2025-01" are named with months.*
     quarterLabel: '{year}年第{quarter}四半期',
     monthLabel: '{year}年{month}',
     quarterly: {
@@ -299,7 +303,7 @@ export default {
     }
   },
 
-  // バックログ
+  // Backlog
   backlog: {
     title: 'バックログ管理',
     description: '在庫不足の追跡と解消',

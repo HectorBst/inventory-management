@@ -521,11 +521,23 @@ tbody tr:hover {
     margin-right: 0;
   }
 
+  /* No "order" here: the tabs keep their place in the source (logo, tabs, language, profile),
+     so the tab key follows what the eye sees. They take a full row of their own. */
   .nav-container > .nav-tabs {
-    order: 1;
     flex: 1 0 100%;
     margin: 0;
     overflow-x: auto;
+  }
+
+  /* overflow-x: auto also clips on the vertical axis. The active underline (bottom: -1px) made
+     the row 1px too tall for its box, so it could scroll vertically and lost its last pixel, and
+     the focus ring of a tab was cut at the top and bottom. Both are drawn inside the tab here. */
+  .nav-tabs a.active::after {
+    bottom: 0;
+  }
+
+  .nav-tabs a:focus-visible {
+    outline-offset: -2px;
   }
 
   .main-content {

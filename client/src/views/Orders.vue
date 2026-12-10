@@ -80,14 +80,17 @@
          filter bar: a restocking order has no warehouse or category to filter on. -->
     <section class="card submitted-orders" aria-labelledby="submitted-orders-title">
       <div class="card-header">
-        <h3 id="submitted-orders-title" class="card-title">{{ t('orders.submitted.title') }}</h3>
+        <!-- tabindex -1: focus lands here after Retry, when the button it was on disappears -->
+        <h3 id="submitted-orders-title" ref="submittedTitle" class="card-title" tabindex="-1">
+          {{ t('orders.submitted.title') }}
+        </h3>
       </div>
 
-      <div v-if="submittedLoading" class="loading">{{ t('orders.submitted.loading') }}</div>
+      <div v-if="submittedLoading" class="loading" role="status">{{ t('orders.submitted.loading') }}</div>
 
       <div v-else-if="submittedError" class="error submitted-error" role="alert">
         <p>{{ t('orders.submitted.loadError') }}</p>
-        <button type="button" class="submitted-retry" @click="loadSubmittedOrders">
+        <button type="button" class="submitted-retry" @click="retrySubmittedOrders">
           {{ t('orders.submitted.retry') }}
         </button>
       </div>
@@ -106,7 +109,7 @@
           <dl class="submitted-facts">
             <div class="submitted-fact">
               <dt>{{ t('orders.submitted.submittedOn') }}</dt>
-              <dd>{{ formatRestockingDate(order.submitted_at) }}</dd>
+              <dd>{{ formatRestockingDate(order.submitted_at, 'local') }}</dd>
             </div>
             <div class="submitted-fact">
               <dt>{{ t('orders.submitted.items') }}</dt>
@@ -132,7 +135,7 @@
 </template>
 
 <script>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed, nextTick } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
@@ -189,6 +192,7 @@ export default {
     const submittedOrders = ref([])
     const submittedLoading = ref(true)
     const submittedError = ref(false)
+    const submittedTitle = ref(null)
 
     const loadSubmittedOrders = async () => {
       submittedLoading.value = true
@@ -203,9 +207,19 @@ export default {
       }
     }
 
+    // The Retry button disappears as soon as the reload starts; without this the focus would fall
+    // back to <body>. The section title is a stable place to put it.
+    const retrySubmittedOrders = async () => {
+      loadSubmittedOrders()
+      await nextTick()
+      if (submittedTitle.value) submittedTitle.value.focus()
+    }
+
     const formatMoney = (amount) => formatCurrencyWithDecimals(amount, currentCurrency.value, 2)
 
-    const formatRestockingDate = (value) => formatDeliveryDate(value, currentLocale.value) || '-'
+    // submitted_at is an instant (ISO with a time zone): show the day in the user's own zone, so
+    // "local". expected_delivery is a UTC calendar date computed by the API: keep the default (UTC).
+    const formatRestockingDate = (value, timeZone) => formatDeliveryDate(value, currentLocale.value, timeZone) || '-'
 
     const daysText = (count) => t(count === 1 ? 'orders.submitted.daysOne' : 'orders.submitted.daysOther', { count })
 
@@ -262,7 +276,9 @@ export default {
       submittedOrders,
       submittedLoading,
       submittedError,
+      submittedTitle,
       loadSubmittedOrders,
+      retrySubmittedOrders,
       formatMoney,
       formatRestockingDate,
       daysText,

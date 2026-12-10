@@ -16,11 +16,12 @@
             type="range"
             class="budget-slider"
             min="0"
-            :max="maxBudget === null ? 0 : maxBudget"
-            :step="budgetStep"
-            :value="budget"
+            :max="sliderMax"
+            step="1"
+            :value="sliderPosition"
+            :aria-valuetext="usd(budget)"
             :disabled="controlsDisabled"
-            aria-labelledby="restocking-budget-label"
+            :aria-label="t('restocking.budgetSliderLabel')"
             @input="onSliderInput"
           />
           <div class="budget-bounds" aria-hidden="true">
@@ -67,16 +68,15 @@
       </div>
     </div>
 
-    <section
-      class="card"
-      aria-labelledby="restocking-items-title"
-      :aria-busy="showInitialLoading || pending ? 'true' : 'false'"
-    >
+    <section class="card" aria-labelledby="restocking-items-title">
       <div class="card-header">
-        <h3 id="restocking-items-title" class="card-title">{{ t('restocking.recommendedItems') }}</h3>
+        <!-- tabindex -1: focus lands here after Retry, when the button it was on disappears -->
+        <h3 id="restocking-items-title" ref="itemsTitle" class="card-title" tabindex="-1">
+          {{ t('restocking.recommendedItems') }}
+        </h3>
       </div>
 
-      <div v-if="showInitialLoading" class="loading">{{ t('restocking.loading') }}</div>
+      <div v-if="showInitialLoading" class="loading" role="status">{{ t('restocking.loading') }}</div>
 
       <div v-else-if="loadError" class="error load-error" role="alert">
         <p>{{ t('restocking.loadError') }}</p>
@@ -94,6 +94,7 @@
         :class="{ refreshing: pending }"
         role="region"
         :aria-label="t('restocking.tableScrollLabel')"
+        :aria-busy="pending ? 'true' : 'false'"
         :tabindex="tableOverflows ? 0 : null"
       >
         <table class="restocking-table">
@@ -160,8 +161,8 @@
         role="alert"
         tabindex="-1"
       >
-        <strong>{{ t('restocking.orderFailed') }}</strong>
-        <span v-if="submitError.detail"> {{ submitError.detail }}</span>
+        <!-- Same line on purpose: a line break between the two would drop the space the compiler keeps here -->
+        <strong>{{ t('restocking.orderFailed') }}</strong> {{ submitErrorText }}
       </div>
 
       <div class="order-actions">
@@ -215,20 +216,35 @@ export default {
     const pending = ref(true)
     const submitting = ref(false)
     const successOrder = ref(null)
+    // Why the last order attempt failed: 'refused' (HTTP 400) or 'generic' (anything else).
+    // Only a key is kept, never the server's text, which is English and not translated.
     const submitError = ref(null)
 
     const statusRegion = ref(null)
     const alertRegion = ref(null)
+    const itemsTitle = ref(null)
     const scrollRegion = ref(null)
     const tableOverflows = ref(false)
 
     let debounceTimer = null
+    // Set when the page is left. An order request can outlive the page: its answer must then
+    // neither start a new recommendation request nor touch the state of a component that is gone.
+    let unmounted = false
     // Incremented on every gesture. An answer is only used if no newer gesture happened
     // since its request was scheduled; this drops stale answers when the budget changes fast.
     let requestSeq = 0
 
     const showInitialLoading = computed(() => recommendation.value === null && !loadError.value)
     const controlsDisabled = computed(() => maxBudget.value === null || submitting.value)
+
+    // The slider works in whole positions (0 .. sliderMax), not in dollars. Position n is
+    // min(n * BUDGET_STEP, maxBudget), so the last position is exactly maxBudget even when
+    // maxBudget is not a multiple of the step, and a typed amount that is not a multiple
+    // (such as 120) does not make the browser round the slider's own value.
+    const sliderMax = computed(() => (maxBudget.value === null ? 0 : Math.ceil(maxBudget.value / BUDGET_STEP)))
+    const sliderPosition = computed(() => {
+      return Math.min(Math.max(Math.round(budget.value / BUDGET_STEP), 0), sliderMax.value)
+    })
 
     const money = (amount) => formatCurrencyWithDecimals(amount, currentCurrency.value, 2)
     // The budget field is always entered in USD (the API's unit), whatever the display currency
@@ -261,6 +277,11 @@ export default {
         date: formatDeliveryDate(order.expected_delivery, currentLocale.value) || order.expected_delivery,
         days: daysText(order.lead_time_days)
       })
+    })
+
+    const submitErrorText = computed(() => {
+      if (submitError.value === 'refused') return t('restocking.orderRefused')
+      return submitError.value ? t('restocking.orderFailedGeneric') : ''
     })
 
     // Place Order only acts on a recommendation that matches the budget on screen.
@@ -321,13 +342,25 @@ export default {
       scheduleLoad(immediate)
     }
 
+    // A message about the last order (success or failure) describes the lines that were sent.
+    // It goes away as soon as the user changes the budget. This is done in the handlers of the
+    // user's gestures and not in scheduleLoad: after a successful order the page resets itself
+    // to a budget of 0 through scheduleLoad, and must keep the success message it just showed.
+    const clearOrderOutcome = () => {
+      successOrder.value = null
+      submitError.value = null
+    }
+
     const onSliderInput = (event) => {
+      clearOrderOutcome()
       budgetInvalid.value = false
-      applyBudget(Number(event.target.value))
+      const upper = maxBudget.value === null ? 0 : maxBudget.value
+      applyBudget(Math.min(Number(event.target.value) * BUDGET_STEP, upper))
       budgetText.value = String(budget.value)
     }
 
     const onNumberInput = (event) => {
+      clearOrderOutcome()
       const raw = event.target.value
       budgetText.value = raw
       const value = Number(raw)
@@ -348,7 +381,13 @@ export default {
       budgetText.value = String(budget.value)
     }
 
-    const retry = () => scheduleLoad(true)
+    // The Retry button disappears as soon as the reload starts; without this the focus would fall
+    // back to <body>. The section title is a stable place to put it.
+    const retry = async () => {
+      scheduleLoad(true)
+      await nextTick()
+      if (itemsTitle.value) itemsTitle.value.focus()
+    }
 
     const placeOrder = async () => {
       if (!canOrder.value) return
@@ -361,6 +400,7 @@ export default {
           budget: loadedBudget.value,
           items: recommendation.value.items.map(line => ({ sku: line.sku, quantity: line.quantity }))
         })
+        if (unmounted) return
         successOrder.value = order
         // Start over from a fresh recommendation so the same lines are not ordered twice by accident
         budgetText.value = '0'
@@ -369,14 +409,17 @@ export default {
         await nextTick()
         if (statusRegion.value) statusRegion.value.focus()
       } catch (err) {
-        const detail = err.response && err.response.data && err.response.data.detail
-        // A 400 carries a text; a 422 carries a list and a network failure nothing: use our own text then
-        submitError.value = { detail: typeof detail === 'string' ? detail : t('restocking.orderFailedGeneric') }
-        console.error('Failed to place restocking order:', err)
+        const response = err.response || {}
+        // The server's detail is for developers: log it, do not show it
+        console.error('Failed to place restocking order:', response.data && response.data.detail, err)
+        if (unmounted) return
+        // Only our own translated texts reach the screen: the server's detail is English. A 400 is the
+        // server refusing these lines; a 422, a 5xx or a network failure get the generic text.
+        submitError.value = response.status === 400 ? 'refused' : 'generic'
         await nextTick()
         if (alertRegion.value) alertRegion.value.focus()
       } finally {
-        submitting.value = false
+        if (!unmounted) submitting.value = false
       }
     }
 
@@ -408,6 +451,7 @@ export default {
     scheduleLoad(true)
 
     onBeforeUnmount(() => {
+      unmounted = true
       clearTimeout(debounceTimer)
       requestSeq++
       if (resizeObserver) resizeObserver.disconnect()
@@ -420,14 +464,18 @@ export default {
       budgetInvalid,
       budgetStep: BUDGET_STEP,
       maxBudget,
+      sliderMax,
+      sliderPosition,
       recommendation,
       loadError,
       pending,
       submitting,
       successOrder,
       submitError,
+      submitErrorText,
       statusRegion,
       alertRegion,
+      itemsTitle,
       scrollRegion,
       tableOverflows,
       showInitialLoading,
@@ -503,7 +551,8 @@ export default {
   width: 10rem;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
+  /* #64748b on white is 4.8:1; WCAG 1.4.11 asks 3:1 for the edge of an input */
+  border: 1px solid #64748b;
   border-radius: 6px;
   font-family: inherit;
   font-size: 0.938rem;

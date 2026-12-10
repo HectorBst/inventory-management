@@ -1,15 +1,20 @@
 // Formats a date-only or ISO value ("2026-12-24") as "24 Dec 2026" (en) or "2026年12月24日" (ja).
-// The API computes delivery dates on the UTC calendar, so we read them in UTC too:
+// By default the date is read on the UTC calendar, because the API computes delivery dates in UTC:
 // in local time a date-only string would show the previous day west of Greenwich.
-// Returns null for an invalid value so callers decide what to show.
-export function formatDeliveryDate(value, locale) {
+// The optional third argument picks another calendar: an IANA zone name ("Asia/Tokyo"), or
+// "local" for the zone of the user's device. Use "local" for an instant such as a submission
+// time, so that a user in Tokyo does not see the day before until 9:00.
+// Returns null for a missing or invalid value so callers decide what to show.
+export function formatDeliveryDate(value, locale, timeZone = 'UTC') {
+  // new Date(null) is 1 Jan 1970 and new Date('') is invalid: only the first needs this guard
+  if (value === null || value === undefined || value === '') return null
   const date = new Date(value)
   if (isNaN(date.getTime())) return null
   return date.toLocaleDateString(locale === 'ja' ? 'ja-JP' : 'en-GB', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-    timeZone: 'UTC'
+    timeZone: timeZone === 'local' ? undefined : timeZone
   })
 }
 

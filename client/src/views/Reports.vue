@@ -142,6 +142,13 @@ const toNumber = (value) => {
   return Number.isFinite(number) ? number : 0
 }
 
+// True when the value is a usable amount: a finite number or a numeric string.
+// null, undefined, an empty string and text are missing amounts (unlike toNumber, which counts them as 0).
+const hasAmount = (value) => {
+  if (typeof value === 'number') return Number.isFinite(value)
+  return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))
+}
+
 // "2025-03" -> { year: 2025, month: 3 }, null when the value is not a valid YYYY-MM
 const parseMonth = (value) => {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value ?? '')
@@ -256,7 +263,12 @@ export default {
           growthText: ''
         }
 
-        if (row.comparable) {
+        if (row.comparable && (!hasAmount(month.revenue) || !hasAmount(previous.revenue))) {
+          // One of the two months has no revenue figure: comparing against an assumed 0 would show
+          // an invented change ("+$X", "-100%"), so both cells show "-" like any missing amount.
+          row.changeText = '-'
+          row.growthText = '-'
+        } else if (row.comparable) {
           const previousRevenue = toNumber(previous.revenue)
           const change = revenue - previousRevenue
           if (change > 0) {

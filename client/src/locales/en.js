@@ -219,6 +219,8 @@ export default {
     title: 'Restocking',
     description: 'Set a budget and order the items the demand forecast says you will run short of.',
     budgetLabel: 'Budget (USD)',
+    // Accessible name of the slider: it contains the visible label but differs from the number field's name
+    budgetSliderLabel: 'Budget (USD), slider',
     budgetInvalid: 'Enter a budget between {min} and {max}.',
     stats: {
       budget: 'Budget',
@@ -259,7 +261,9 @@ export default {
     orderSuccess: 'Order {orderNumber} submitted. Expected delivery {date} ({days}).',
     viewInOrders: 'View in Orders',
     orderFailed: 'Could not place the order.',
-    orderFailedGeneric: 'Could not place the order. Check that the API is running, then try again.',
+    orderRefused:
+      'The server refused this order, usually because the recommendations changed. Review the lines and try again.',
+    orderFailedGeneric: 'Check that the API is running, then try again.',
     daysOne: '{count} day',
     daysOther: '{count} days'
   },
