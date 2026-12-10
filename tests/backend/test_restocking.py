@@ -17,7 +17,8 @@ each eligible forecast SKU needs (forecasted demand - stock on hand) units at it
 Never recommended: MTR-304 (decreasing trend) and PSU-501 (420 in stock covers the 252 forecast).
 Priority order: rising trends first, then stable ones, each by relative demand growth.
 """
-from datetime import date, timedelta
+from datetime import UTC, datetime
+from itertools import count
 
 import pytest
 
@@ -29,9 +30,10 @@ NEVER_RECOMMENDED = ["MTR-304", "PSU-501"]
 
 
 @pytest.fixture(autouse=True)
-def empty_order_book():
-    """Orders are kept in process memory: start every test with none."""
+def empty_order_book(monkeypatch):
+    """Orders and their numbering are kept in process memory: start every test from scratch."""
     main.restocking_orders.clear()
+    monkeypatch.setattr(main, "_restocking_sequence", count(1))
 
 
 def recommend(client, budget):
@@ -135,8 +137,68 @@ class TestRestockingRecommendations:
 
         assert [i["sku"] for i in recommend(client, 1000)["items"]] == ["RISING-SLOW", "STABLE-FAST"]
 
-    def test_negative_budget_is_rejected(self, client):
-        response = client.get("/api/restocking/recommendations?budget=-5")
+    def test_unaffordable_priority_item_is_skipped_so_cheaper_ones_can_use_the_money(self, client):
+        # 8 / 42.50 = 0 units of WDG-001, but GSK-203 (6.40) still fits once
+        result = recommend(client, 8)
+
+        assert [(i["sku"], i["quantity"], i["line_total"]) for i in result["items"]] == [("GSK-203", 1, 6.40)]
+        assert result["remaining_budget"] == 1.60
+
+    def test_budget_that_is_an_exact_multiple_of_the_unit_cost_buys_every_unit(self, client):
+        # 19.2 // 6.4 is 2.0 in floating point although 19.2 is exactly three units
+        result = recommend(client, 19.2)
+
+        assert [(i["sku"], i["quantity"], i["line_total"]) for i in result["items"]] == [("GSK-203", 3, 19.20)]
+        assert result["remaining_budget"] == 0
+
+    def test_a_line_exposes_the_forecast_stock_and_price_of_its_item(self, client):
+        line = recommend(client, 100)["items"][0]
+
+        assert line == {
+            "sku": "WDG-001", "name": "Industrial Widget Type A", "trend": "increasing",
+            "current_demand": 300, "forecasted_demand": 450, "stock_on_hand": 0,
+            "quantity_needed": 450, "quantity": 2, "unit_cost": 42.50, "line_total": 85.00,
+            "lead_time_days": 14,
+        }
+
+    def test_omitting_the_budget_means_zero_and_still_reports_the_maximum(self, client):
+        response = client.get("/api/restocking/recommendations")
+
+        assert response.status_code == 200
+        assert response.json()["items"] == []
+        assert response.json()["max_budget"] == ALL_NEEDS_USD
+
+    def test_item_without_a_lead_time_is_not_recommended(self, client, monkeypatch):
+        # A missing lead time must not turn into "delivered today": it excludes the item, like a missing cost
+        def forecast(sku, lead_time_days):
+            return {
+                "id": sku, "item_sku": sku, "item_name": sku, "current_demand": 100,
+                "forecasted_demand": 200, "trend": "increasing", "period": "Next 30 days",
+                "unit_cost": 1.0, "lead_time_days": lead_time_days,
+            }
+
+        monkeypatch.setattr(main, "demand_forecasts", [forecast("NO-LEAD", None), forecast("HAS-LEAD", 5)])
+
+        assert [i["sku"] for i in recommend(client, 1000)["items"]] == ["HAS-LEAD"]
+
+    def test_stock_is_added_up_across_warehouses(self, client, monkeypatch):
+        monkeypatch.setattr(main, "demand_forecasts", [{
+            "id": "x", "item_sku": "SPLIT-1", "item_name": "Split", "current_demand": 100,
+            "forecasted_demand": 100, "trend": "stable", "period": "Next 30 days",
+            "unit_cost": 1.0, "lead_time_days": 5,
+        }])
+        monkeypatch.setattr(main, "inventory_items", [
+            {"sku": "SPLIT-1", "quantity_on_hand": 60, "warehouse": "Tokyo"},
+            {"sku": "SPLIT-1", "quantity_on_hand": 30, "warehouse": "London"},
+        ])
+
+        line = recommend(client, 1000)["items"][0]
+
+        assert (line["stock_on_hand"], line["quantity_needed"]) == (90, 10)
+
+    @pytest.mark.parametrize("budget", ["-5", "abc"])
+    def test_invalid_budget_is_rejected(self, client, budget):
+        response = client.get(f"/api/restocking/recommendations?budget={budget}")
 
         assert response.status_code == 422
 
@@ -156,10 +218,6 @@ class TestRestockingOrders:
             ("GSK-203", 6.40, 128.00),
         ]
         assert order["total_cost"] == 553.00
-        # The order arrives when its slowest line does: WDG-001 takes 14 days, GSK-203 takes 7
-        assert order["lead_time_days"] == 14
-        submitted_on = date.fromisoformat(order["submitted_at"][:10])
-        assert order["expected_delivery"] == (submitted_on + timedelta(days=14)).isoformat()
 
     def test_client_supplied_prices_are_ignored(self, client):
         payload = {"budget": 1000, "items": [{"sku": "WDG-001", "quantity": 10, "unit_cost": 0.01}]}
@@ -168,6 +226,37 @@ class TestRestockingOrders:
 
         assert order["items"][0]["unit_cost"] == 42.50
         assert order["total_cost"] == 425.00
+
+    @pytest.mark.parametrize(
+        "items",
+        [
+            pytest.param([("WDG-001", 10), ("GSK-203", 20)], id="slowest-line-first"),
+            pytest.param([("GSK-203", 20), ("WDG-001", 10)], id="slowest-line-last"),
+        ],
+    )
+    def test_order_arrives_when_its_slowest_line_does(self, client, items):
+        # WDG-001 takes 14 days, GSK-203 takes 7: whichever line comes first, the order takes 14
+        assert submit(client, 1000, items).json()["lead_time_days"] == 14
+
+    def test_order_is_dated_on_the_utc_calendar(self, client, monkeypatch):
+        # 23:30 UTC: a server on any other time zone would already be on the next day
+        monkeypatch.setattr(main, "_utc_now", lambda: datetime(2026, 12, 10, 23, 30, tzinfo=UTC))
+
+        order = submit(client, 1000, [("WDG-001", 10)]).json()
+
+        assert order["submitted_at"] == "2026-12-10T23:30:00+00:00"
+        assert order["expected_delivery"] == "2026-12-24"
+
+    def test_the_real_clock_is_timezone_aware_utc(self, client):
+        # No pinned clock here: a naive local timestamp would carry no offset at all
+        order = submit(client, 1000, [("WDG-001", 1)]).json()
+
+        assert order["submitted_at"].endswith("+00:00")
+
+    def test_orders_are_numbered_from_one_with_four_digits(self, client):
+        numbers = [submit(client, 1000, [("WDG-001", 1)]).json()["order_number"] for _ in range(2)]
+
+        assert numbers == ["RST-0001", "RST-0002"]
 
     def test_order_totalling_exactly_the_budget_is_accepted(self, client):
         assert submit(client, 425.00, [("WDG-001", 10)]).status_code == 201
@@ -192,6 +281,15 @@ class TestRestockingOrders:
         assert [o["id"] for o in listed] == [second["id"], first["id"]]
         assert first["order_number"] != second["order_number"]
 
+    def test_listing_does_not_depend_on_the_order_of_storage(self, client):
+        submit(client, 1000, [("WDG-001", 1)])
+        submit(client, 1000, [("WDG-001", 1)])
+        main.restocking_orders.reverse()  # append order no longer matches the numbering
+
+        numbers = [o["order_number"] for o in client.get("/api/restocking/orders").json()]
+
+        assert numbers == ["RST-0002", "RST-0001"]
+
     @pytest.mark.parametrize(
         ("budget", "items", "expected_status"),
         [
@@ -213,3 +311,40 @@ class TestRestockingOrders:
         assert response.status_code == expected_status
         assert "detail" in response.json()
         assert client.get("/api/restocking/orders").json() == []
+
+
+class TestBudgetBounds:
+    """A budget must be a finite amount within a sane ceiling (no inf, NaN or astronomic values)."""
+
+    @pytest.mark.parametrize("budget", ["inf", "Infinity", "nan", "1000000000.01", "1e308"])
+    def test_recommendations_reject_a_non_finite_or_excessive_budget(self, client, budget):
+        response = client.get(f"/api/restocking/recommendations?budget={budget}")
+
+        assert response.status_code == 422
+
+    def test_recommendations_accept_the_ceiling_itself(self, client):
+        body = recommend(client, main.MAX_BUDGET_USD)
+
+        assert body["total_cost"] == pytest.approx(ALL_NEEDS_USD)
+        assert body["remaining_budget"] == pytest.approx(main.MAX_BUDGET_USD - ALL_NEEDS_USD)
+
+    @pytest.mark.parametrize("budget", ["Infinity", "-Infinity", "NaN", "1e308", "1000000000.01"])
+    def test_order_with_a_non_finite_or_excessive_budget_is_refused_and_not_stored(self, client, budget):
+        # Raw JSON on purpose: Python's json encoder would refuse to build these literals for us.
+        response = client.post(
+            "/api/restocking/orders",
+            content=f'{{"budget": {budget}, "items": [{{"sku": "WDG-001", "quantity": 1}}]}}',
+            headers={"Content-Type": "application/json"},
+        )
+
+        assert response.status_code == 422
+        assert response.json()["detail"]  # the error body itself must be valid JSON
+        assert main.restocking_orders == []
+
+    def test_order_with_too_many_lines_is_refused(self, client):
+        items = [(f"SKU-{n:03d}", 1) for n in range(main.MAX_ORDER_LINES + 1)]
+
+        assert submit(client, 1000, items).status_code == 422
+
+    def test_order_with_an_oversized_sku_is_refused(self, client):
+        assert submit(client, 1000, [("X" * (main.MAX_SKU_LENGTH + 1), 1)]).status_code == 422
