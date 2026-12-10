@@ -6,6 +6,8 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '在庫補充',
+    reports: 'レポート',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -126,6 +128,30 @@ export default {
       status: 'ステータス',
       expectedDelivery: '予定配達日',
       actualDelivery: '実際の配達日'
+    },
+    // Submitted restocking orders section
+    submitted: {
+      title: '送信済み注文',
+      loading: '送信済み注文を読み込み中...',
+      loadError: '送信済み注文を読み込めませんでした。',
+      retry: '再試行',
+      empty: '在庫補充の注文はまだありません。「在庫補充」タブから注文してください。',
+      goToRestocking: '在庫補充へ移動',
+      status: {
+        submitted: '送信済み'
+      },
+      submittedOn: '送信日',
+      items: '品目',
+      total: '合計',
+      leadTime: '納品リードタイム',
+      expectedDelivery: '配達予定日',
+      itemsAndUnits: '{items}、{units}',
+      itemsOne: '{count}品目',
+      itemsOther: '{count}品目',
+      unitsOne: '{count}個',
+      unitsOther: '{count}個',
+      daysOne: '{count}日',
+      daysOther: '{count}日'
     }
   },
 
@@ -186,6 +212,109 @@ export default {
       trend: 'トレンド',
       period: '期間'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: '在庫補充',
+    description: '予算を設定して、需要予測で不足が見込まれる品目を発注します。',
+    budgetLabel: '予算（USD）',
+    // Accessible name of the slider: it contains the visible label but differs from the number field's name
+    budgetSliderLabel: '予算（USD）、スライダー',
+    budgetInvalid: '{min}から{max}の間で予算を入力してください。',
+    stats: {
+      budget: '予算',
+      plannedSpend: '予定支出',
+      remaining: '残額'
+    },
+    recommendedItems: '推奨品目',
+    loading: '推奨品目を読み込み中...',
+    empty: 'この予算で購入できる品目はありません。予算を増やすと推奨品目が表示されます。',
+    loadError: '推奨品目を読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    retry: '再試行',
+    tableCaption: '選択した予算で推奨される品目（優先度の高い順）',
+    tableScrollLabel: '推奨品目の表（横にスクロールできます）',
+    table: {
+      sku: 'SKU',
+      item: '品目',
+      trend: 'トレンド',
+      demand: '需要（現在 -> 予測）',
+      inStock: '在庫数',
+      quantity: '数量',
+      unitCost: '単価',
+      lineTotal: '小計',
+      leadTime: 'リードタイム（日）'
+    },
+    trend: {
+      increasing: '増加',
+      stable: '安定',
+      decreasing: '減少'
+    },
+    footer: {
+      total: '合計・最長リードタイム',
+      estimatedDelivery: '配達予定日（本日 + 最長リードタイム）'
+    },
+    placeOrder: '発注する',
+    placingOrder: '発注中...',
+    hintNoItems: 'この予算で購入できる品目がないため、発注できません。',
+    hintUpdating: '推奨品目の更新中は発注できません。',
+    orderSuccess: '注文 {orderNumber} を送信しました。配達予定日: {date}（{days}）。',
+    viewInOrders: '注文で確認する',
+    orderFailed: '注文を送信できませんでした。',
+    orderRefused:
+      'サーバーがこの注文を受け付けませんでした。多くの場合、推奨品目が変更されたことが原因です。品目を確認して、もう一度お試しください。',
+    orderFailedGeneric: 'APIが起動していることを確認して、もう一度お試しください。',
+    daysOne: '{count}日',
+    daysOther: '{count}日'
+  },
+
+  // Reports
+  reports: {
+    title: 'パフォーマンスレポート',
+    description: '四半期の業績指標と月次トレンドの表示',
+    loading: 'レポートを読み込み中...',
+    loadError: 'レポートを読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    empty: '選択したフィルターに一致する注文がありません。',
+    notAvailable: '該当なし',
+    // Quarter codes from the API look like "Q1-2025"; month keys like "2025-01" are named with months.*
+    quarterLabel: '{year}年第{quarter}四半期',
+    monthLabel: '{year}年{month}',
+    quarterly: {
+      title: '四半期業績',
+      quarter: '四半期',
+      fulfillmentRate: '履行率'
+    },
+    trend: {
+      title: '月別収益トレンド'
+    },
+    momAnalysis: {
+      title: '前月比分析',
+      month: '月',
+      orders: '注文数',
+      revenue: '収益',
+      change: '増減額',
+      growthRate: '成長率'
+    },
+    stats: {
+      totalRevenue: '総収益（年初来）',
+      avgMonthlyRevenue: '月平均収益',
+      totalOrders: '総注文数（年初来）',
+      bestQuarter: '最高業績の四半期'
+    }
+  },
+
+  // Backlog
+  backlog: {
+    title: 'バックログ管理',
+    description: '在庫不足の追跡と解消',
+    loading: 'バックログを読み込み中...',
+    loadError: 'バックログを読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    highPriority: '高優先度',
+    mediumPriority: '中優先度',
+    lowPriority: '低優先度',
+    totalItems: 'バックログ品目の合計',
+    itemsTitle: 'バックログ品目',
+    empty: 'バックログ品目なし - すべての注文を履行できます！'
   },
 
   // Filters
@@ -359,7 +488,16 @@ export default {
     '48V DC Power Supply Unit': '48V DC電源ユニット',
     'USB-C PD 100W Power Supply': 'USB-C PD 100W電源',
     'Battery Backup Power Supply': 'バッテリバックアップ電源',
-    'Adjustable Bench Power Supply': '可変ベンチ電源'
+    'Adjustable Bench Power Supply': '可変ベンチ電源',
+    // Forecast items shown on the Restocking screen
+    'Industrial Widget Type A': '産業用ウィジェットA型',
+    'Steel Bearing Assembly': 'スチールベアリング組立',
+    'High-Temperature Gasket': '耐熱ガスケット',
+    'Oil Filter Cartridge': 'オイルフィルターカートリッジ',
+    'Pressure Relief Valve': '圧力逃がし弁',
+    'Logic Controller Board': 'ロジックコントローラボード',
+    // Backlog item
+    'Electric Motor 5HP': '電動モータ5HP'
   },
 
   // Customer Names

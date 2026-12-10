@@ -22,8 +22,11 @@
           <router-link to="/demand" :class="{ active: $route.path === '/demand' }">
             {{ t('nav.demandForecast') }}
           </router-link>
+          <router-link to="/restocking" :class="{ active: $route.path === '/restocking' }">
+            {{ t('nav.restocking') }}
+          </router-link>
           <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
+            {{ t('nav.reports') }}
           </router-link>
         </nav>
         <LanguageSwitcher />
@@ -216,6 +219,7 @@ body {
 }
 
 .logo h1 {
+  white-space: nowrap;
   font-size: 1.375rem;
   font-weight: 700;
   color: #0f172a;
@@ -236,7 +240,8 @@ body {
 }
 
 .nav-tabs a {
-  padding: 0.625rem 1.25rem;
+  padding: 0.625rem 0.75rem;
+  white-space: nowrap;
   color: #64748b;
   text-decoration: none;
   font-weight: 500;
@@ -482,5 +487,61 @@ tbody tr:hover {
   border-radius: 8px;
   margin: 1rem 0;
   font-size: 0.938rem;
+}
+
+/* With the Restocking tab, seven tabs no longer fit on one line at 1440px with the original
+   padding and the subtitle (the logo and tab labels wrapped). Tabs are tighter above
+   (padding, nowrap) and the subtitle is hidden below 1600px. */
+@media (max-width: 1600px) {
+  .subtitle {
+    display: none;
+  }
+}
+
+/* Small screens: the header wraps (tabs get their own scrolling row) and stops being sticky,
+   so the page itself never scrolls sideways. Added so the Restocking screen can meet its
+   320px criterion; the header was a single non-wrapping row before. */
+@media (max-width: 640px) {
+  .top-nav {
+    position: static;
+  }
+
+  .nav-container {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 0.5rem 1rem;
+    gap: 0.5rem;
+  }
+
+  .nav-container > .logo {
+    margin-right: auto;
+  }
+
+  .nav-container > .language-switcher {
+    margin-right: 0;
+  }
+
+  /* No "order" here: the tabs keep their place in the source (logo, tabs, language, profile),
+     so the tab key follows what the eye sees. They take a full row of their own. */
+  .nav-container > .nav-tabs {
+    flex: 1 0 100%;
+    margin: 0;
+    overflow-x: auto;
+  }
+
+  /* overflow-x: auto also clips on the vertical axis. The active underline (bottom: -1px) made
+     the row 1px too tall for its box, so it could scroll vertically and lost its last pixel, and
+     the focus ring of a tab was cut at the top and bottom. Both are drawn inside the tab here. */
+  .nav-tabs a.active::after {
+    bottom: 0;
+  }
+
+  .nav-tabs a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .main-content {
+    padding: 1rem;
+  }
 }
 </style>

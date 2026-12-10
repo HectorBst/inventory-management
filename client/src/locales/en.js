@@ -6,6 +6,8 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -126,6 +128,30 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    },
+    // Submitted restocking orders section
+    submitted: {
+      title: 'Submitted Orders',
+      loading: 'Loading submitted orders...',
+      loadError: 'Could not load submitted orders.',
+      retry: 'Retry',
+      empty: 'No restocking orders yet. Place one from the Restocking tab.',
+      goToRestocking: 'Go to Restocking',
+      status: {
+        submitted: 'Submitted'
+      },
+      submittedOn: 'Submitted on',
+      items: 'Items',
+      total: 'Total',
+      leadTime: 'Delivery lead time',
+      expectedDelivery: 'Estimated delivery',
+      itemsAndUnits: '{items}, {units}',
+      itemsOne: '{count} item',
+      itemsOther: '{count} items',
+      unitsOne: '{count} unit',
+      unitsOther: '{count} units',
+      daysOne: '{count} day',
+      daysOther: '{count} days'
     }
   },
 
@@ -186,6 +212,109 @@ export default {
       trend: 'Trend',
       period: 'Period'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Set a budget and order the items the demand forecast says you will run short of.',
+    budgetLabel: 'Budget (USD)',
+    // Accessible name of the slider: it contains the visible label but differs from the number field's name
+    budgetSliderLabel: 'Budget (USD), slider',
+    budgetInvalid: 'Enter a budget between {min} and {max}.',
+    stats: {
+      budget: 'Budget',
+      plannedSpend: 'Planned spend',
+      remaining: 'Remaining'
+    },
+    recommendedItems: 'Recommended items',
+    loading: 'Loading recommendations...',
+    empty: 'No item fits this budget. Increase the budget to see recommendations.',
+    loadError: 'Could not load recommendations. Check that the API is running, then try again.',
+    retry: 'Retry',
+    tableCaption: 'Items recommended for the selected budget, highest priority first',
+    tableScrollLabel: 'Recommended items table, scrolls horizontally',
+    table: {
+      sku: 'SKU',
+      item: 'Item',
+      trend: 'Trend',
+      demand: 'Demand now -> forecast',
+      inStock: 'In stock',
+      quantity: 'Quantity',
+      unitCost: 'Unit cost',
+      lineTotal: 'Line total',
+      leadTime: 'Lead time (days)'
+    },
+    trend: {
+      increasing: 'Rising',
+      stable: 'Stable',
+      decreasing: 'Falling'
+    },
+    footer: {
+      total: 'Total, longest lead time',
+      estimatedDelivery: 'Estimated delivery (today + longest lead time)'
+    },
+    placeOrder: 'Place Order',
+    placingOrder: 'Placing order...',
+    hintNoItems: 'Place Order is unavailable: no item fits this budget.',
+    hintUpdating: 'Place Order is unavailable while the recommendations update.',
+    orderSuccess: 'Order {orderNumber} submitted. Expected delivery {date} ({days}).',
+    viewInOrders: 'View in Orders',
+    orderFailed: 'Could not place the order.',
+    orderRefused:
+      'The server refused this order, usually because the recommendations changed. Review the lines and try again.',
+    orderFailedGeneric: 'Check that the API is running, then try again.',
+    daysOne: '{count} day',
+    daysOther: '{count} days'
+  },
+
+  // Reports
+  reports: {
+    title: 'Performance Reports',
+    description: 'View quarterly performance metrics and monthly trends',
+    loading: 'Loading reports...',
+    loadError: 'Failed to load reports. Check that the API is running, then try again.',
+    empty: 'No orders match the selected filters.',
+    notAvailable: 'N/A',
+    // Quarter codes from the API look like "Q1-2025"; month keys like "2025-01" are named with months.*
+    quarterLabel: 'Q{quarter}-{year}',
+    monthLabel: '{month} {year}',
+    quarterly: {
+      title: 'Quarterly Performance',
+      quarter: 'Quarter',
+      fulfillmentRate: 'Fulfillment Rate'
+    },
+    trend: {
+      title: 'Monthly Revenue Trend'
+    },
+    momAnalysis: {
+      title: 'Month-over-Month Analysis',
+      month: 'Month',
+      orders: 'Orders',
+      revenue: 'Revenue',
+      change: 'Change',
+      growthRate: 'Growth Rate'
+    },
+    stats: {
+      totalRevenue: 'Total Revenue (YTD)',
+      avgMonthlyRevenue: 'Avg Monthly Revenue',
+      totalOrders: 'Total Orders (YTD)',
+      bestQuarter: 'Best Performing Quarter'
+    }
+  },
+
+  // Backlog
+  backlog: {
+    title: 'Backlog Management',
+    description: 'Track and resolve inventory shortages',
+    loading: 'Loading backlog...',
+    loadError: 'Failed to load backlog. Check that the API is running, then try again.',
+    highPriority: 'High Priority',
+    mediumPriority: 'Medium Priority',
+    lowPriority: 'Low Priority',
+    totalItems: 'Total Backlog Items',
+    itemsTitle: 'Backlog Items',
+    empty: 'No backlog items - all orders can be fulfilled!'
   },
 
   // Filters

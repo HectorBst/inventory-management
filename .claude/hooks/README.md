@@ -56,6 +56,40 @@ grep "Tool: Bash" .claude/logs/*.log
 - Lints JavaScript/Vue files with `eslint`
 - Blocks commits if linting fails
 
+### 3. Format Reminder (`format-reminder.mjs`)
+
+**Purpose**: Keeps front-end files consistently formatted by telling Claude, right after it writes one, which command formats it.
+
+**Trigger**: `PostToolUse` on `Write` and `Edit`.
+
+**Configuration**: Enabled in `.claude/settings.json` (committed, shared with the team). It runs next to the logger above; the two do not interfere.
+
+**What it does**:
+- Looks at the file Claude just wrote (`tool_input.file_path` in the JSON event read from stdin).
+- Acts only for `.vue`, `.js`, `.mjs` and `.css` files under `client/`, never under `node_modules/` or `dist/`.
+- Acts only if `client/package.json` declares `prettier` (a dependency or a devDependency); otherwise it is silent.
+- Reports each file once per session. The reminder is added to Claude's context as `additionalContext`:
+  `cd client && npx prettier --write "<file>"`. Claude then runs that command through its normal shell tool.
+
+**Why it does not run Prettier itself**: Prettier is a project dependency, and Claude can write to the project. A hook runs with your full user rights, outside the sandbox, so it must not execute a program that Claude can modify. Running the command through Claude's shell tool keeps it under your permissions and the sandbox.
+
+**Existing files get reformatted once**: `client/.prettierrc` (no semicolons, single quotes, no trailing commas, 120 columns) is the closest fit to the existing code, measured on the commit before this hook: 5 of 8 `.js` files already conform and none of the 17 `.vue` files do. The first time Claude edits an existing view, formatting it changes roughly 13 to 61 lines of that file (measured on `Reports.vue`, `App.vue` and `Inventory.vue`). Expect that noise in the diff of that first edit; later edits stay clean.
+
+**Behaviour on failure**: It never blocks. If the script fails (invalid event, unreadable `client/package.json`), the error goes to stderr in the Claude Code log, exit code 1, and the write that triggered it stays in place.
+
+**State**: the list of already reported files is kept in `claude-format-reminder-<session>.json` in the system temporary directory (file mode `0600`). It holds file paths only.
+
+**Requirements**: Node.js (any version that supports ES modules and `node:` imports, 18 or later), and Prettier declared in `client/package.json` with a `client/.prettierrc`.
+
+**Test it by hand** (prints the JSON reminder; run it from the repository root, and use a session id of your choice):
+```bash
+echo '{"session_id":"manual-test","cwd":"'"$PWD"'","tool_input":{"file_path":"'"$PWD"'/client/src/App.vue"}}' \
+  | CLAUDE_PROJECT_DIR="$PWD" node .claude/hooks/format-reminder.mjs
+```
+A second run with the same session id prints nothing, by design.
+
+**Not tested here**: the real trigger inside a Claude Code session. Check it with `/hooks`, or by editing a `.vue` file and reading Claude's next turn.
+
 ## Disabling Hooks
 
 To temporarily disable a hook, you can:
