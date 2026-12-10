@@ -5,6 +5,47 @@
       <p>{{ t('orders.description') }}</p>
     </div>
 
+    <!-- Restocking orders ignore the global filters, so this card sits outside the filtered loading/v-else block below -->
+    <div class="card submitted-orders">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">
+            {{ t('orders.submittedOrders') }}<template v-if="!submittedLoading && !submittedError"> ({{ submittedOrders.length }})</template>
+          </h3>
+          <p class="card-subtitle">{{ t('orders.submittedDescription') }}</p>
+        </div>
+      </div>
+      <div v-if="submittedLoading" class="loading">{{ t('common.loading') }}</div>
+      <div v-else-if="submittedError" class="error" role="alert">{{ t('orders.submittedLoadError') }}</div>
+      <div v-else-if="submittedOrders.length === 0" class="empty-state">{{ t('orders.noSubmittedOrders') }}</div>
+      <div v-else class="table-container">
+        <table class="submitted-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('orders.table.orderNumber') }}</th>
+              <th scope="col">{{ t('orders.table.submittedAt') }}</th>
+              <th scope="col">{{ t('orders.table.items') }}</th>
+              <th scope="col" class="num">{{ t('orders.table.totalValue') }}</th>
+              <th scope="col" class="num">{{ t('orders.table.leadTime') }}</th>
+              <th scope="col">{{ t('orders.table.expectedDelivery') }}</th>
+              <th scope="col">{{ t('orders.table.status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="order in submittedOrders" :key="order.id">
+              <td><strong>{{ order.order_number }}</strong></td>
+              <td>{{ formatSubmittedDate(order.submitted_at, true) }}</td>
+              <td>{{ t('orders.itemsCount', { count: order.items.length }) }}</td>
+              <td class="num"><strong>{{ formatCurrency(order.total_value, currentCurrency) }}</strong></td>
+              <td class="num">{{ t('restocking.days', { count: order.lead_time_days }) }}</td>
+              <td>{{ formatSubmittedDate(order.expected_delivery) }}</td>
+              <td><span class="badge submitted">{{ t('status.submitted') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -83,6 +124,7 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { formatCurrency } from '../utils/currency'
 
 export default {
   name: 'Orders',
@@ -155,6 +197,41 @@ export default {
 
     onMounted(loadOrders)
 
+    // Submitted restocking orders: own state, loaded once on mount and never by the filters watch above
+    const { currentLocale } = useI18n()
+    const submittedOrders = ref([])
+    const submittedLoading = ref(true)
+    const submittedError = ref(null)
+
+    const loadSubmittedOrders = async () => {
+      try {
+        submittedLoading.value = true
+        submittedError.value = null
+        // Kept in API order (newest first), no client-side sort
+        submittedOrders.value = await api.getRestockingOrders()
+      } catch (err) {
+        console.error('Failed to load submitted orders:', err)
+        submittedError.value = err.message || 'error'
+      } finally {
+        submittedLoading.value = false
+      }
+    }
+
+    // The API sends full UTC datetimes; they are shown in the browser's time zone
+    const formatSubmittedDate = (value, withTime = false) => {
+      const date = new Date(value)
+      if (isNaN(date.getTime())) return '-'
+      const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
+      const options = { year: 'numeric', month: 'short', day: 'numeric' }
+      if (withTime) {
+        options.hour = '2-digit'
+        options.minute = '2-digit'
+      }
+      return date.toLocaleString(locale, options)
+    }
+
+    onMounted(loadSubmittedOrders)
+
     return {
       t,
       loading,
@@ -165,7 +242,13 @@ export default {
       formatDate,
       currencySymbol,
       translateProductName,
-      translateCustomerName
+      translateCustomerName,
+      currentCurrency,
+      formatCurrency,
+      submittedOrders,
+      submittedLoading,
+      submittedError,
+      formatSubmittedDate
     }
   }
 }
@@ -275,5 +358,44 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* Submitted restocking orders */
+.card-subtitle {
+  margin-top: 0.25rem;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.submitted-orders .loading {
+  padding: 1.5rem;
+}
+
+.empty-state {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.938rem;
+}
+
+/* Scrolls inside .table-container on narrow screens instead of squeezing the columns */
+.submitted-table {
+  min-width: 760px;
+}
+
+.submitted-table td {
+  white-space: nowrap;
+}
+
+.submitted-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Blue outline variant, distinct from the solid info badge used for Shipped */
+.badge.submitted {
+  background: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
 }
 </style>
