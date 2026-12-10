@@ -311,6 +311,11 @@ export default {
     selectLanguage: '言語を選択'
   },
 
+  // Theme
+  theme: {
+    darkMode: 'ダークモード'
+  },
+
   // Common
   common: {
     loading: '読み込み中...',

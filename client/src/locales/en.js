@@ -311,6 +311,11 @@ export default {
     selectLanguage: 'Select Language'
   },
 
+  // Theme
+  theme: {
+    darkMode: 'Dark mode'
+  },
+
   // Common
   common: {
     loading: 'Loading...',
