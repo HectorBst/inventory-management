@@ -42,13 +42,18 @@ export function useModalDialog(isOpen, onClose) {
   // Listens on document, not on the dialog: focus can fall back to <body> while the dialog is
   // open (e.g. deleting a task removes the focused button), and Escape and Tab must still work.
   const handleKeydown = (event) => {
-    // Leave browser and OS shortcuts alone
-    if (event.ctrlKey || event.metaKey || event.altKey) return
+    // Leave browser and OS shortcuts alone. Alt is only ignored for Escape: Alt+Tab is taken
+    // by the OS before the page sees it, but Option+Tab is how Safari on macOS reaches buttons
+    // and links, so it must still be trapped.
+    if (event.ctrlKey || event.metaKey) return
 
     if (event.key === 'Escape') {
+      if (event.altKey) return
       // Escape cancels an IME composition (the app has a Japanese locale), and a widget
       // inside the dialog may already have used the key: in both cases do not close.
-      if (event.isComposing || event.defaultPrevented) return
+      // Safari fires compositionend before this keydown, so isComposing is already false:
+      // keyCode 229 (deprecated, but the only signal left there) is the second check.
+      if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
       event.preventDefault()
       onClose()
       return
@@ -83,6 +88,16 @@ export function useModalDialog(isOpen, onClose) {
     }
   }
 
+  // Safety net for focus that arrives without a Tab keydown the page can use: coming back from
+  // the browser UI (address bar), or leaving the last control that Tab reaches when the real
+  // last one is a button (Safari does not Tab to buttons by default, so the wrap above never
+  // sees `last` focused). Handled like a wrap: back to the first control.
+  const handleFocusin = (event) => {
+    if (!dialogRef.value || dialogRef.value.contains(event.target)) return
+    const target = getFocusable()[0] ?? dialogRef.value
+    target.focus()
+  }
+
   const activate = () => {
     if (isActive) return
     isActive = true
@@ -90,6 +105,7 @@ export function useModalDialog(isOpen, onClose) {
     // because ProfileMenu restores focus to it before emitting the event that opens the modal.
     opener = document.activeElement
     document.addEventListener('keydown', handleKeydown)
+    document.addEventListener('focusin', handleFocusin)
     // The container, not the first control: screen readers announce the dialog name, and in
     // TasksModal the text input would receive the keyup of the Enter that activated the menu item.
     dialogRef.value?.focus()
@@ -98,7 +114,9 @@ export function useModalDialog(isOpen, onClose) {
   const deactivate = () => {
     if (!isActive) return
     isActive = false
+    // Remove both listeners before restoring focus: the opener is outside the dialog
     document.removeEventListener('keydown', handleKeydown)
+    document.removeEventListener('focusin', handleFocusin)
     // The opener can have left the page in the meantime
     if (opener?.isConnected) opener.focus()
     opener = null
