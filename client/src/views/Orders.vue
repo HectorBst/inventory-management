@@ -75,6 +75,59 @@
         </div>
       </div>
     </div>
+
+    <!-- Restocking orders. Kept outside the loading/error chain above and not tied to the
+         filter bar: a restocking order has no warehouse or category to filter on. -->
+    <section class="card submitted-orders" aria-labelledby="submitted-orders-title">
+      <div class="card-header">
+        <h3 id="submitted-orders-title" class="card-title">{{ t('orders.submitted.title') }}</h3>
+      </div>
+
+      <div v-if="submittedLoading" class="loading">{{ t('orders.submitted.loading') }}</div>
+
+      <div v-else-if="submittedError" class="error submitted-error" role="alert">
+        <p>{{ t('orders.submitted.loadError') }}</p>
+        <button type="button" class="submitted-retry" @click="loadSubmittedOrders">
+          {{ t('orders.submitted.retry') }}
+        </button>
+      </div>
+
+      <div v-else-if="submittedOrders.length === 0" class="submitted-empty">
+        <p>{{ t('orders.submitted.empty') }}</p>
+        <router-link to="/restocking" class="submitted-link">{{ t('orders.submitted.goToRestocking') }}</router-link>
+      </div>
+
+      <ul v-else class="submitted-list">
+        <li v-for="order in submittedOrders" :key="order.id" class="submitted-order">
+          <div class="submitted-order-head">
+            <strong class="submitted-number">{{ order.order_number }}</strong>
+            <span class="badge info">{{ submittedStatusText(order.status) }}</span>
+          </div>
+          <dl class="submitted-facts">
+            <div class="submitted-fact">
+              <dt>{{ t('orders.submitted.submittedOn') }}</dt>
+              <dd>{{ formatRestockingDate(order.submitted_at) }}</dd>
+            </div>
+            <div class="submitted-fact">
+              <dt>{{ t('orders.submitted.items') }}</dt>
+              <dd>{{ submittedItemsText(order) }}</dd>
+            </div>
+            <div class="submitted-fact">
+              <dt>{{ t('orders.submitted.total') }}</dt>
+              <dd>{{ formatMoney(order.total_cost) }}</dd>
+            </div>
+            <div class="submitted-fact">
+              <dt>{{ t('orders.submitted.leadTime') }}</dt>
+              <dd>{{ daysText(order.lead_time_days) }}</dd>
+            </div>
+            <div class="submitted-fact">
+              <dt>{{ t('orders.submitted.expectedDelivery') }}</dt>
+              <dd>{{ formatRestockingDate(order.expected_delivery) }}</dd>
+            </div>
+          </dl>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -83,11 +136,13 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { formatCurrencyWithDecimals } from '../utils/currency'
+import { formatDeliveryDate } from '../utils/date'
 
 export default {
   name: 'Orders',
   setup() {
-    const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
+    const { t, currentCurrency, currentLocale, translateProductName, translateCustomerName } = useI18n()
 
     const currencySymbol = computed(() => {
       return currentCurrency.value === 'JPY' ? '¥' : '$'
@@ -125,9 +180,47 @@ export default {
     }
 
     // Watch for filter changes and reload data
+    // (restocking orders are not filtered, so only loadOrders reacts here)
     watch([selectedPeriod, selectedLocation, selectedCategory, selectedStatus], () => {
       loadOrders()
     })
+
+    // Submitted restocking orders: loaded when the page opens, newest first (API order)
+    const submittedOrders = ref([])
+    const submittedLoading = ref(true)
+    const submittedError = ref(false)
+
+    const loadSubmittedOrders = async () => {
+      submittedLoading.value = true
+      submittedError.value = false
+      try {
+        submittedOrders.value = await api.getRestockingOrders()
+      } catch (err) {
+        submittedError.value = true
+        console.error('Failed to load restocking orders:', err)
+      } finally {
+        submittedLoading.value = false
+      }
+    }
+
+    const formatMoney = (amount) => formatCurrencyWithDecimals(amount, currentCurrency.value, 2)
+
+    const formatRestockingDate = (value) => formatDeliveryDate(value, currentLocale.value) || '-'
+
+    const daysText = (count) => t(count === 1 ? 'orders.submitted.daysOne' : 'orders.submitted.daysOther', { count })
+
+    const submittedStatusText = (status) => {
+      return status === 'Submitted' ? t('orders.submitted.status.submitted') : status
+    }
+
+    const submittedItemsText = (order) => {
+      const itemCount = order.items.length
+      const unitCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
+      return t('orders.submitted.itemsAndUnits', {
+        items: t(itemCount === 1 ? 'orders.submitted.itemsOne' : 'orders.submitted.itemsOther', { count: itemCount }),
+        units: t(unitCount === 1 ? 'orders.submitted.unitsOne' : 'orders.submitted.unitsOther', { count: unitCount })
+      })
+    }
 
     const getOrdersByStatus = (status) => {
       return orders.value.filter(order => order.status === status)
@@ -153,7 +246,10 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    onMounted(() => {
+      loadOrders()
+      loadSubmittedOrders()
+    })
 
     return {
       t,
@@ -163,6 +259,15 @@ export default {
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
+      submittedOrders,
+      submittedLoading,
+      submittedError,
+      loadSubmittedOrders,
+      formatMoney,
+      formatRestockingDate,
+      daysText,
+      submittedStatusText,
+      submittedItemsText,
       currencySymbol,
       translateProductName,
       translateCustomerName
@@ -275,5 +380,100 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* Submitted restocking orders: one stacked card per order, no wide table */
+.submitted-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.submitted-order {
+  padding: 1rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.submitted-order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.submitted-number {
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.submitted-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+.submitted-fact dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+
+.submitted-fact dd {
+  font-size: 0.938rem;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.submitted-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.938rem;
+}
+
+.submitted-empty p {
+  margin-bottom: 0.5rem;
+}
+
+.submitted-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.submitted-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.submitted-retry {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+}
+
+.submitted-retry:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
 }
 </style>

@@ -191,4 +191,26 @@ export default {
   width: 18px;
   height: 18px;
 }
+
+/* Small screens: filters wrap onto several rows and the bar scrolls with the page
+   (it was a single non-wrapping row, wider than the screen). */
+@media (max-width: 640px) {
+  .filters-bar {
+    position: static;
+  }
+
+  .filters-container {
+    padding: 0 1rem;
+    align-items: flex-start;
+  }
+
+  .filters-grid {
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
 </style>

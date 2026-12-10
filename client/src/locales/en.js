@@ -6,6 +6,8 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -126,6 +128,30 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    },
+    // Submitted restocking orders section
+    submitted: {
+      title: 'Submitted Orders',
+      loading: 'Loading submitted orders...',
+      loadError: 'Could not load submitted orders.',
+      retry: 'Retry',
+      empty: 'No restocking orders yet. Place one from the Restocking tab.',
+      goToRestocking: 'Go to Restocking',
+      status: {
+        submitted: 'Submitted'
+      },
+      submittedOn: 'Submitted on',
+      items: 'Items',
+      total: 'Total',
+      leadTime: 'Delivery lead time',
+      expectedDelivery: 'Estimated delivery',
+      itemsAndUnits: '{items}, {units}',
+      itemsOne: '{count} item',
+      itemsOther: '{count} items',
+      unitsOne: '{count} unit',
+      unitsOther: '{count} units',
+      daysOne: '{count} day',
+      daysOther: '{count} days'
     }
   },
 
@@ -186,6 +212,56 @@ export default {
       trend: 'Trend',
       period: 'Period'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Set a budget and order the items the demand forecast says you will run short of.',
+    budgetLabel: 'Budget (USD)',
+    budgetInvalid: 'Enter a budget between {min} and {max}.',
+    stats: {
+      budget: 'Budget',
+      plannedSpend: 'Planned spend',
+      remaining: 'Remaining'
+    },
+    recommendedItems: 'Recommended items',
+    loading: 'Loading recommendations...',
+    empty: 'No item fits this budget. Increase the budget to see recommendations.',
+    loadError: 'Could not load recommendations. Check that the API is running, then try again.',
+    retry: 'Retry',
+    tableCaption: 'Items recommended for the selected budget, highest priority first',
+    tableScrollLabel: 'Recommended items table, scrolls horizontally',
+    table: {
+      sku: 'SKU',
+      item: 'Item',
+      trend: 'Trend',
+      demand: 'Demand now -> forecast',
+      inStock: 'In stock',
+      quantity: 'Quantity',
+      unitCost: 'Unit cost',
+      lineTotal: 'Line total',
+      leadTime: 'Lead time (days)'
+    },
+    trend: {
+      increasing: 'Rising',
+      stable: 'Stable',
+      decreasing: 'Falling'
+    },
+    footer: {
+      total: 'Total, longest lead time',
+      estimatedDelivery: 'Estimated delivery (today + longest lead time)'
+    },
+    placeOrder: 'Place Order',
+    placingOrder: 'Placing order...',
+    hintNoItems: 'Place Order is unavailable: no item fits this budget.',
+    hintUpdating: 'Place Order is unavailable while the recommendations update.',
+    orderSuccess: 'Order {orderNumber} submitted. Expected delivery {date} ({days}).',
+    viewInOrders: 'View in Orders',
+    orderFailed: 'Could not place the order.',
+    orderFailedGeneric: 'Could not place the order. Check that the API is running, then try again.',
+    daysOne: '{count} day',
+    daysOther: '{count} days'
   },
 
   // Filters
