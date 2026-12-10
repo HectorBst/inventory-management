@@ -2,11 +2,19 @@
   <Teleport to="body">
     <Transition name="modal">
       <div v-if="isOpen" class="modal-overlay" @click="close">
-        <div class="modal-container tasks-modal-container" @click.stop>
+        <div
+          ref="dialogRef"
+          class="modal-container tasks-modal-container"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="titleId"
+          tabindex="-1"
+          @click.stop
+        >
           <div class="modal-header">
-            <h3 class="modal-title">{{ t('tasks.title') }}</h3>
-            <button class="close-button" @click="close">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <h3 :id="titleId" class="modal-title">{{ t('tasks.title') }}</h3>
+            <button type="button" class="close-button" :aria-label="t('common.close')" @click="close">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
                 <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </button>
@@ -121,6 +129,7 @@
 <script>
 import { ref, computed } from 'vue'
 import { useI18n } from '../composables/useI18n'
+import { useModalDialog } from '../composables/useModalDialog'
 
 export default {
   name: 'TasksModal',
@@ -151,6 +160,8 @@ export default {
     const close = () => {
       emit('close')
     }
+
+    const { dialogRef, titleId } = useModalDialog(() => props.isOpen, close)
 
     const handleAddTask = () => {
       if (newTask.value.title.trim() && newTask.value.dueDate) {
@@ -234,6 +245,8 @@ export default {
       newTask,
       sortedTasks,
       close,
+      dialogRef,
+      titleId,
       handleAddTask,
       formatDueDate,
       getStatusClass,
@@ -267,6 +280,11 @@ export default {
   max-height: 85vh;
   display: flex;
   flex-direction: column;
+}
+
+/* The container only takes programmatic focus (tabindex -1) when the dialog opens, so no focus ring is wanted on it */
+.modal-container:focus {
+  outline: none;
 }
 
 .tasks-modal-container {
