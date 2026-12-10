@@ -264,6 +264,55 @@ export default {
     daysOther: '{count}日'
   },
 
+  // レポート
+  reports: {
+    title: 'パフォーマンスレポート',
+    description: '四半期の業績指標と月次トレンドの表示',
+    loading: 'レポートを読み込み中...',
+    loadError: 'レポートを読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    empty: '選択したフィルターに一致する注文がありません。',
+    notAvailable: '該当なし',
+    // APIの四半期コードは "Q1-2025"、月のキーは "2025-01" の形式
+    quarterLabel: '{year}年第{quarter}四半期',
+    monthLabel: '{year}年{month}',
+    quarterly: {
+      title: '四半期業績',
+      quarter: '四半期',
+      fulfillmentRate: '履行率'
+    },
+    trend: {
+      title: '月別収益トレンド'
+    },
+    momAnalysis: {
+      title: '前月比分析',
+      month: '月',
+      orders: '注文数',
+      revenue: '収益',
+      change: '増減額',
+      growthRate: '成長率'
+    },
+    stats: {
+      totalRevenue: '総収益（年初来）',
+      avgMonthlyRevenue: '月平均収益',
+      totalOrders: '総注文数（年初来）',
+      bestQuarter: '最高業績の四半期'
+    }
+  },
+
+  // バックログ
+  backlog: {
+    title: 'バックログ管理',
+    description: '在庫不足の追跡と解消',
+    loading: 'バックログを読み込み中...',
+    loadError: 'バックログを読み込めませんでした。APIが起動していることを確認して、もう一度お試しください。',
+    highPriority: '高優先度',
+    mediumPriority: '中優先度',
+    lowPriority: '低優先度',
+    totalItems: 'バックログ品目の合計',
+    itemsTitle: 'バックログ品目',
+    empty: 'バックログ品目なし - すべての注文を履行できます！'
+  },
+
   // Filters
   filters: {
     timePeriod: '期間',
@@ -442,7 +491,9 @@ export default {
     'High-Temperature Gasket': '耐熱ガスケット',
     'Oil Filter Cartridge': 'オイルフィルターカートリッジ',
     'Pressure Relief Valve': '圧力逃がし弁',
-    'Logic Controller Board': 'ロジックコントローラボード'
+    'Logic Controller Board': 'ロジックコントローラボード',
+    // Backlog item
+    'Electric Motor 5HP': '電動モータ5HP'
   },
 
   // Customer Names
