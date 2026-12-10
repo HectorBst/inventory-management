@@ -1,10 +1,37 @@
-from fastapi import FastAPI, HTTPException
+import math
+import threading
+from datetime import UTC, datetime
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+from restocking import RestockingError, allocate_restocking, build_restocking_order, price_restocking_order
 
 app = FastAPI(title="Factory Inventory Management System")
+
+def _json_safe(value):
+    """Replace non-finite floats, which JSON cannot represent, by their string form."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    return value
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(request: Request, exc: RequestValidationError):
+    """Same 422 body as FastAPI's default handler.
+
+    The default echoes the rejected input, so a JSON body holding Infinity or NaN made
+    the error response itself fail to serialize and turned the 422 into a 500.
+    """
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
 
 # Quarter mapping for date filtering
 QUARTER_MAP = {
@@ -89,6 +116,8 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    unit_cost: float
+    lead_time_days: int
 
 class BacklogItem(BaseModel):
     id: str
@@ -119,6 +148,69 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockingRecommendationItem(BaseModel):
+    sku: str
+    name: str
+    trend: str
+    current_demand: int
+    forecasted_demand: int
+    target_quantity: int
+    unit_cost: float
+    quantity: int
+    line_total: float
+    lead_time_days: int
+
+class RestockingRecommendation(BaseModel):
+    budget: float
+    max_budget: float
+    total_cost: float
+    remaining: float
+    items: List[RestockingRecommendationItem]
+
+class RestockingOrderLineRequest(BaseModel):
+    sku: str
+    quantity: int = Field(gt=0)
+
+class CreateRestockingOrderRequest(BaseModel):
+    # allow_inf_nan=False: an infinite budget would pass ge=0 and crash the pricing.
+    budget: float = Field(ge=0, allow_inf_nan=False)
+    items: List[RestockingOrderLineRequest] = Field(min_length=1)
+
+    @field_validator("items")
+    @classmethod
+    def reject_duplicate_skus(cls, items: List[RestockingOrderLineRequest]) -> List[RestockingOrderLineRequest]:
+        skus = [item.sku for item in items]
+        duplicates = sorted({sku for sku in skus if skus.count(sku) > 1})
+        if duplicates:
+            message = f"Duplicate SKUs in order: {', '.join(duplicates)}"
+            raise ValueError(message)
+        return items
+
+class RestockingOrderLine(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    line_total: float
+    lead_time_days: int
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    budget: float
+    items: List[RestockingOrderLine]
+    total_value: float
+    status: str
+    submitted_at: str
+    lead_time_days: int
+    expected_delivery: str
+
+# Submitted restocking orders live in memory only, apart from the historical orders,
+# so dashboard and order KPIs are unaffected. Sync routes run in a thread pool: the
+# lock keeps order numbering and appends consistent.
+restocking_orders: List[dict] = []
+restocking_orders_lock = threading.Lock()
 
 # API endpoints
 @app.get("/")
@@ -303,6 +395,36 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.get("/api/restocking/recommendations", response_model=RestockingRecommendation)
+def get_restocking_recommendations(budget: float = Query(0, ge=0, allow_inf_nan=False)):
+    """Recommend restocking quantities from demand forecasts within a budget (USD)."""
+    return allocate_restocking(demand_forecasts, budget)
+
+@app.post("/api/restocking/orders", response_model=RestockingOrder, status_code=201)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a restocking order; prices and lead times come from the forecasts."""
+    requested = [(item.sku, item.quantity) for item in request.items]
+    try:
+        lines, total_cents = price_restocking_order(demand_forecasts, request.budget, requested)
+    except RestockingError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    with restocking_orders_lock:
+        order = build_restocking_order(
+            sequence=len(restocking_orders) + 1,
+            budget=request.budget,
+            lines=lines,
+            total_cents=total_cents,
+            submitted_at=datetime.now(UTC),
+        )
+        restocking_orders.append(order)
+    return order
+
+@app.get("/api/restocking/orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Get submitted restocking orders, newest first."""
+    return list(reversed(restocking_orders))
 
 if __name__ == "__main__":
     import uvicorn

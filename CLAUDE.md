@@ -57,6 +57,9 @@ npm install && npm run dev
 - `GET /api/dashboard/summary` - All filters
 - `GET /api/demand`, `/api/backlog` - No filters
 - `GET /api/spending/*` - Summary, monthly, categories, transactions
+- `GET /api/restocking/recommendations?budget=` - Restocking plan within a USD budget, from demand forecasts
+- `POST /api/restocking/orders` - Submit a restocking order (in memory, priced server-side)
+- `GET /api/restocking/orders` - Submitted restocking orders, newest first
 
 ## Common Issues
 1. Use unique keys in v-for (not `index`) - use `sku`, `month`, etc.

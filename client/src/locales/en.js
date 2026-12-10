@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -106,6 +107,10 @@ export default {
     title: 'Orders',
     description: 'View and manage customer orders',
     allOrders: 'All Orders',
+    submittedOrders: 'Submitted Orders',
+    submittedDescription: 'Restocking orders placed from the Restocking tab. Filters do not apply to this section.',
+    noSubmittedOrders: 'No restocking order submitted yet.',
+    submittedLoadError: 'Could not load submitted orders.',
     totalOrders: 'Total Orders',
     totalRevenue: 'Total Revenue',
     avgOrderValue: 'Avg Order Value',
@@ -125,7 +130,9 @@ export default {
       totalValue: 'Total Value',
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
-      actualDelivery: 'Actual Delivery'
+      actualDelivery: 'Actual Delivery',
+      submittedAt: 'Submitted',
+      leadTime: 'Lead Time'
     }
   },
 
@@ -188,6 +195,38 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Turn an available budget into a restocking order based on the demand forecast',
+    budgetLabel: 'Available budget',
+    budgetHint: 'Rising demand is restocked first, then stable, then declining. Each item targets its forecasted demand for the next 30 days.',
+    budget: 'Budget',
+    planCost: 'Plan Cost',
+    remaining: 'Remaining',
+    itemsToRestock: 'Items to Restock',
+    recommendations: 'Recommended Restock',
+    noItems: 'No item fits this budget. Move the slider to the right.',
+    loadError: 'Could not load recommendations.',
+    placeOrder: 'Place Order',
+    placingOrder: 'Placing order...',
+    orderPlaced: 'Order {orderNumber} submitted for {total}. Expected delivery: {date}.',
+    orderError: 'Order not submitted: {detail}',
+    viewOrders: 'View in Orders',
+    partial: 'partial',
+    days: '{count} days',
+    table: {
+      sku: 'SKU',
+      itemName: 'Item Name',
+      trend: 'Trend',
+      quantity: 'Quantity',
+      target: 'Target',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Line Total',
+      leadTime: 'Lead Time'
+    }
+  },
+
   // Filters
   filters: {
     timePeriod: 'Time Period',
@@ -204,6 +243,7 @@ export default {
     shipped: 'Shipped',
     processing: 'Processing',
     backordered: 'Backordered',
+    submitted: 'Submitted',
     inStock: 'In Stock',
     lowStock: 'Low Stock',
     adequate: 'Adequate'
