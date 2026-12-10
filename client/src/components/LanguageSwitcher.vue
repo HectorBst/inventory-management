@@ -1,9 +1,16 @@
 <template>
-  <div class="language-switcher">
+  <div
+    ref="rootRef"
+    class="language-switcher"
+    @focusout="handleFocusout"
+    @keydown="handleKeydown"
+  >
     <button
+      ref="triggerRef"
       class="language-button"
+      aria-haspopup="menu"
+      :aria-expanded="String(isDropdownOpen)"
       @click="toggleDropdown"
-      @blur="handleBlur"
     >
       <svg
         width="20"
@@ -30,13 +37,20 @@
       </svg>
     </button>
 
-    <div v-if="isDropdownOpen" class="dropdown-menu">
+    <div v-if="isDropdownOpen" class="dropdown-menu" role="menu">
+      <!--
+        The bare @mousedown.prevent is intentional: Safari and Firefox on macOS do not focus a
+        button on click, so the trigger's focusout would carry relatedTarget=null and close the
+        menu on mousedown, before click fires. Preventing mousedown keeps focus on the trigger.
+      -->
       <button
         v-for="locale in availableLocales"
         :key="locale"
         class="dropdown-item"
         :class="{ active: currentLocale === locale }"
-        @mousedown.prevent="selectLanguage(locale)"
+        role="menuitem"
+        @mousedown.prevent
+        @click="selectLanguage(locale)"
       >
         <span class="language-name">{{ getLanguageName(locale) }}</span>
         <svg
@@ -55,12 +69,21 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
 import { useI18n } from '../composables/useI18n'
+import { useDropdownMenu } from '../composables/useDropdownMenu'
 
 const { currentLocale, setLocale, availableLocales, localeName } = useI18n()
 
-const isDropdownOpen = ref(false)
+// rootRef and triggerRef are bound in the template through ref="rootRef" / ref="triggerRef"
+const {
+  isDropdownOpen,
+  rootRef,
+  triggerRef,
+  toggleDropdown,
+  closeAndRestoreFocus,
+  handleFocusout,
+  handleKeydown
+} = useDropdownMenu()
 
 const languageNames = {
   en: 'English',
@@ -71,20 +94,10 @@ const getLanguageName = (locale) => {
   return languageNames[locale] || locale
 }
 
-const toggleDropdown = () => {
-  isDropdownOpen.value = !isDropdownOpen.value
-}
-
-const handleBlur = () => {
-  // Delay to allow mousedown events on dropdown items to fire first
-  setTimeout(() => {
-    isDropdownOpen.value = false
-  }, 200)
-}
-
 const selectLanguage = (locale) => {
+  // Close and give focus back to the trigger first (see useDropdownMenu), then apply the change
+  closeAndRestoreFocus()
   setLocale(locale)
-  isDropdownOpen.value = false
 }
 </script>
 
