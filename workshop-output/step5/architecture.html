@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture - Factory Inventory Management System</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --card:#ffffff;
+          --blue:#2563eb; --green:#059669; --amber:#b45309; --red:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  header { padding:32px 48px 8px; }
+  h1 { margin:0 0 4px; font-size:28px; letter-spacing:-0.01em; }
+  header p { margin:0; color:var(--muted); }
+  main { padding:16px 48px 48px; max-width:1200px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:32px 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 24px; }
+  .grid { display:grid; gap:16px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:12.5px; background:#f1f5f9; padding:1px 5px; border-radius:4px; }
+  ol { margin:0; padding-left:20px; } li { margin:6px 0; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .warn { border-left:4px solid var(--amber); }
+  svg text { font-family: inherit; }
+  @media (max-width: 900px) { .g3, .g2 { grid-template-columns: 1fr; } header, main { padding-left:20px; padding-right:20px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Factory Inventory Management System</h1>
+  <p>System architecture, tech stack and data flow. Generated from a read of the repository, not from documentation.</p>
+</header>
+<main>
+
+<h2>System architecture</h2>
+<div class="card">
+<svg viewBox="0 0 1100 420" width="100%" role="img" aria-label="Browser to FastAPI to JSON files architecture diagram">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Frontend -->
+  <rect x="10" y="10" width="470" height="400" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="30" y="40" font-size="16" font-weight="700" fill="#0f172a">Frontend: Vue 3 SPA (Vite, port 3000)</text>
+
+  <rect x="30" y="58" width="430" height="58" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="46" y="82" font-size="14" font-weight="600" fill="#0f172a">main.js: vue-router 4</text>
+  <text x="46" y="102" font-size="12.5" fill="#64748b">/  /inventory  /orders  /demand  /spending  /reports</text>
+
+  <rect x="30" y="128" width="430" height="82" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="46" y="152" font-size="14" font-weight="600" fill="#0f172a">Views (client/src/views)</text>
+  <text x="46" y="172" font-size="12.5" fill="#64748b">Dashboard, Inventory, Orders, Demand, Spending, Reports, Backlog</text>
+  <text x="46" y="192" font-size="12.5" fill="#64748b">+ App.vue shell, FilterBar, modals (components/)</text>
+
+  <rect x="30" y="222" width="430" height="82" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="46" y="246" font-size="14" font-weight="600" fill="#0f172a">Composables (shared state)</text>
+  <text x="46" y="266" font-size="12.5" fill="#64748b">useFilters: 4 global filters (singleton refs)</text>
+  <text x="46" y="286" font-size="12.5" fill="#64748b">useI18n (en / ja locales), useAuth</text>
+
+  <rect x="30" y="316" width="430" height="82" rx="8" fill="#fff" stroke="#2563eb"/>
+  <text x="46" y="340" font-size="14" font-weight="600" fill="#0f172a">api.js: axios client</text>
+  <text x="46" y="360" font-size="12.5" fill="#64748b">Builds query params from filters; base URL http://localhost:8001/api</text>
+  <text x="46" y="380" font-size="12.5" fill="#64748b">One method per endpoint (getOrders, getDemandForecasts, ...)</text>
+
+  <!-- Arrow HTTP -->
+  <line x1="480" y1="357" x2="560" y2="357" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="560" y1="377" x2="480" y2="377" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="520" y="346" font-size="12" text-anchor="middle" fill="#64748b">HTTP</text>
+  <text x="520" y="396" font-size="12" text-anchor="middle" fill="#64748b">JSON</text>
+
+  <!-- Backend -->
+  <rect x="560" y="10" width="300" height="400" rx="12" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="580" y="40" font-size="16" font-weight="700" fill="#0f172a">Backend: FastAPI (port 8001)</text>
+  <rect x="580" y="58" width="260" height="92" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="596" y="82" font-size="14" font-weight="600" fill="#0f172a">main.py: routes</text>
+  <text x="596" y="102" font-size="12.5" fill="#64748b">/api/inventory, orders, demand, backlog</text>
+  <text x="596" y="120" font-size="12.5" fill="#64748b">/api/dashboard/summary, spending/*</text>
+  <text x="596" y="138" font-size="12.5" fill="#64748b">/api/reports/*, CORS: allow all origins</text>
+  <rect x="580" y="162" width="260" height="70" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="596" y="186" font-size="14" font-weight="600" fill="#0f172a">Pydantic models</text>
+  <text x="596" y="206" font-size="12.5" fill="#64748b">InventoryItem, Order, DemandForecast,</text>
+  <text x="596" y="222" font-size="12.5" fill="#64748b">BacklogItem, PurchaseOrder</text>
+  <rect x="580" y="244" width="260" height="70" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="596" y="268" font-size="14" font-weight="600" fill="#0f172a">In-memory filtering</text>
+  <text x="596" y="288" font-size="12.5" fill="#64748b">Python list comprehensions on the</text>
+  <text x="596" y="304" font-size="12.5" fill="#64748b">lists loaded at import time</text>
+  <rect x="580" y="326" width="260" height="70" rx="8" fill="#fff" stroke="#059669"/>
+  <text x="596" y="350" font-size="14" font-weight="600" fill="#0f172a">mock_data.py</text>
+  <text x="596" y="370" font-size="12.5" fill="#64748b">json.load of each data file, once,</text>
+  <text x="596" y="386" font-size="12.5" fill="#64748b">at process start</text>
+
+  <line x1="860" y1="361" x2="905" y2="361" stroke="#64748b" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Data -->
+  <rect x="905" y="10" width="185" height="400" rx="12" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="925" y="40" font-size="16" font-weight="700" fill="#0f172a">Data (no DB)</text>
+  <g font-size="12.5" fill="#0f172a">
+    <text x="925" y="76">server/data/</text>
+    <text x="925" y="102" fill="#64748b">inventory.json</text>
+    <text x="925" y="124" fill="#64748b">orders.json</text>
+    <text x="925" y="146" fill="#64748b">demand_forecasts.json</text>
+    <text x="925" y="168" fill="#64748b">backlog_items.json</text>
+    <text x="925" y="190" fill="#64748b">spending.json</text>
+    <text x="925" y="212" fill="#64748b">transactions.json</text>
+    <text x="925" y="234" fill="#64748b">purchase_orders.json</text>
+  </g>
+  <text x="925" y="300" font-size="12" fill="#64748b">Writes live only in</text>
+  <text x="925" y="318" font-size="12" fill="#64748b">process memory and</text>
+  <text x="925" y="336" font-size="12" fill="#64748b">are lost on restart.</text>
+</svg>
+</div>
+
+<div class="grid g2">
+<div>
+<h2>Data flow (one filtered request)</h2>
+<div class="card">
+<ol>
+  <li>The user changes a filter in <code>FilterBar</code>; <code>useFilters</code> updates shared refs (period, location, category, status).</li>
+  <li>The view watches those refs and calls <code>getCurrentFilters()</code>, which maps the period to a <code>month</code> parameter.</li>
+  <li><code>api.js</code> appends only non-<code>all</code> filters as query parameters and calls the endpoint with axios.</li>
+  <li>FastAPI filters the in-memory lists and validates the response with the Pydantic <code>response_model</code>.</li>
+  <li>The view stores the raw array in a <code>ref</code> and derives KPIs and chart series in <code>computed</code> properties.</li>
+  <li>Charts are custom SVG and CSS Grid; text goes through <code>t()</code> from <code>useI18n</code>.</li>
+</ol>
+</div>
+</div>
+<div>
+<h2>Tech stack</h2>
+<div class="card">
+<table>
+<tr><th>Layer</th><th>Choice</th></tr>
+<tr><td>Frontend</td><td>Vue 3 (Composition API via <code>setup()</code>, except Reports), vue-router 4, axios</td></tr>
+<tr><td>Build</td><td>Vite 8, dev server on port 3000, Node 20.19+ or 22.12+</td></tr>
+<tr><td>Backend</td><td>FastAPI, uvicorn, Pydantic 2, Python 3.11+, managed with uv</td></tr>
+<tr><td>Data</td><td>JSON files loaded in memory, no database</td></tr>
+<tr><td>Tests</td><td>pytest + FastAPI TestClient in <code>tests/backend</code></td></tr>
+<tr><td>i18n</td><td>Home-made <code>useI18n</code> with <code>en.js</code> and <code>ja.js</code></td></tr>
+</table>
+</div>
+</div>
+</div>
+
+<h2>Gaps found while reading (to confirm in the browser)</h2>
+<div class="card warn">
+<table>
+<tr><th>Finding</th><th>Evidence</th></tr>
+<tr><td>Frontend calls <code>/api/tasks</code> and <code>/api/purchase-orders</code>, which the backend does not define</td><td><code>api.js</code> lines 77-105 vs the route list in <code>main.py</code>; HTTP 404 on every page load</td></tr>
+<tr><td><code>PurchaseOrderModal</code> is used but not imported or present</td><td><code>Dashboard.vue</code> line 289; Vue warns "Failed to resolve component"</td></tr>
+<tr><td><code>Backlog.vue</code> exists but has no route</td><td><code>main.js</code> declares 6 routes, none for <code>/backlog</code></td></tr>
+<tr><td>Reports page diverges from the other views: no <code>setup()</code>, no <code>useFilters</code>, no <code>useI18n</code>, and heavy console logging</td><td><code>grep</code> finds none of the three in <code>Reports.vue</code>; 95 console messages on one load of <code>/reports</code></td></tr>
+</table>
+</div>
+
+</main>
+</body>
+</html>
