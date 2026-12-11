@@ -341,7 +341,9 @@ export default {
     priority: 'Priority',
     dueDate: 'Due Date',
     addTask: 'Add Task',
-    noTasks: 'No tasks yet. Add your first task above!'
+    noTasks: 'No tasks yet. Add your first task above!',
+    // Accessible name of the per-task delete button; {title} is the task title
+    deleteTask: 'Delete task: {title}'
   },
 
   // Language

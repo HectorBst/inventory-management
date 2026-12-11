@@ -78,15 +78,21 @@
                 <div class="task-header">
                   <div class="task-check-title">
                     <input
+                      :id="`task-checkbox-${task.id}`"
                       type="checkbox"
                       :checked="task.status === 'completed'"
                       @change="$emit('toggle-task', task.id)"
                       class="task-checkbox"
                     />
-                    <span class="task-title" @click="$emit('toggle-task', task.id)">{{ task.title }}</span>
+                    <label class="task-title" :for="`task-checkbox-${task.id}`">{{ task.title }}</label>
                   </div>
-                  <button @click="$emit('delete-task', task.id)" class="task-delete-btn" title="Delete task">
-                    ×
+                  <button
+                    type="button"
+                    @click="$emit('delete-task', task.id)"
+                    class="task-delete-btn"
+                    :aria-label="t('tasks.deleteTask', { title: task.title })"
+                  >
+                    <span aria-hidden="true">×</span>
                   </button>
                 </div>
 
@@ -95,7 +101,7 @@
                     {{ translatePriority(task.priority) }}
                   </span>
                   <div class="task-due-date">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" focusable="false">
                       <rect x="2" y="3" width="10" height="9" rx="1" stroke="currentColor" stroke-width="1.2"/>
                       <path d="M4.5 1.5V4.5M9.5 1.5V4.5M2 6H12" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                     </svg>
@@ -385,10 +391,21 @@ label {
   font-family: inherit;
 }
 
+/*
+ * Focus indicator (WCAG 1.4.11 / 2.4.7):
+ * - #4360e5 keeps the original hue but reaches 4.96:1 against the form
+ *   background (#f8fafc) and 4.21:1 against the unfocused border (#e2e8f0);
+ *   the previous #667eea was only 2.97:1 against that unfocused border,
+ *   which is the contrast that signals the focus change.
+ * - The outline is transparent so it is invisible normally, but forced-colors
+ *   mode (Windows High Contrast) repaints it in a system colour. `outline: none`
+ *   would leave no focus indicator at all there. The 2px border is unchanged,
+ *   so there is no layout shift.
+ */
 .task-input:focus,
 .task-select:focus {
-  outline: none;
-  border-color: #667eea;
+  outline: 2px solid transparent;
+  border-color: #4360e5;
 }
 
 .task-select {

@@ -341,7 +341,9 @@ export default {
     priority: '優先度',
     dueDate: '期限',
     addTask: 'タスクを追加',
-    noTasks: 'タスクがありません。上記からタスクを追加してください！'
+    noTasks: 'タスクがありません。上記からタスクを追加してください！',
+    // Accessible name of the per-task delete button; {title} is the task title
+    deleteTask: 'タスクを削除: {title}'
   },
 
   // Language
