@@ -31,6 +31,7 @@ export function useModalDialog(isOpen, onClose) {
 
   let isActive = false
   let opener = null
+  let observer = null
 
   // Evaluated on every Tab press, not cached: the list changes while the dialog is open
   // (the "Add Task" button toggles disabled, tasks are added and removed).
@@ -98,6 +99,16 @@ export function useModalDialog(isOpen, onClose) {
     target.focus()
   }
 
+  // Safety net for the focused element disappearing while the dialog is open (deleting a task
+  // from the keyboard removes its own button). The browser then falls back to <body>: screen
+  // readers go silent and nothing shows where the user is. Put focus back on the dialog itself.
+  // A caller that knows a better target (e.g. the next row) can focus it afterwards: its
+  // nextTick continuation runs after this observer callback.
+  const rescueLostFocus = () => {
+    const active = document.activeElement
+    if (!active || active === document.body || !active.isConnected) dialogRef.value?.focus()
+  }
+
   const activate = () => {
     if (isActive) return
     isActive = true
@@ -106,6 +117,10 @@ export function useModalDialog(isOpen, onClose) {
     opener = document.activeElement
     document.addEventListener('keydown', handleKeydown)
     document.addEventListener('focusin', handleFocusin)
+    if (dialogRef.value) {
+      observer = new MutationObserver(rescueLostFocus)
+      observer.observe(dialogRef.value, { childList: true, subtree: true })
+    }
     // The container, not the first control: screen readers announce the dialog name, and in
     // TasksModal the text input would receive the keyup of the Enter that activated the menu item.
     dialogRef.value?.focus()
@@ -117,6 +132,8 @@ export function useModalDialog(isOpen, onClose) {
     // Remove both listeners before restoring focus: the opener is outside the dialog
     document.removeEventListener('keydown', handleKeydown)
     document.removeEventListener('focusin', handleFocusin)
+    observer?.disconnect()
+    observer = null
     // The opener can have left the page in the meantime
     if (opener?.isConnected) opener.focus()
     opener = null
