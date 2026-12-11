@@ -311,7 +311,7 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
         </tbody>
       </table>
       </div>
-      <p class="foot" style="margin-top:12px">Trois composables portent l'état transverse : <code>useFilters</code> (filtres), <code>useI18n</code> (langue mémorisée dans localStorage, devise déduite) et <code>useAuth</code> (utilisateur fictif « John Doe » et ses tâches).</p>
+      <p class="foot" style="margin-top:12px">Quatre composables portent l'état transverse : <code>useFilters</code> (filtres), <code>useI18n</code> (langue mémorisée dans localStorage, devise déduite), <code>useAuth</code> (utilisateur fictif « John Doe ») et <code>useTasks</code> (les quatre tâches intégrées : titres déduits de la langue, suppressions et états « terminée » gardés en mémoire par identifiant).</p>
     </div>
     <div>
       <h2>Les commandes pèsent 71 % des données</h2>
@@ -327,7 +327,7 @@ pre{background:var(--panel);border:1px solid var(--rule);border-radius:8px;paddi
     <h2>Sept écarts à connaître avant de modifier le code</h2>
     <p class="intro">Relevés à la lecture du code et en parcourant l'application ; certains sont probablement les bugs plantés de l'atelier.</p>
     <div class="find">
-      <article><div><span class="tag r">Erreur</span></div><div><h3>Routes <code>/api/tasks</code> et <code>/api/purchase-orders</code> absentes</h3><p><code>App.vue</code> appelle <code>/api/tasks</code> à chaque chargement et reçoit une 404 ; l'erreur est rattrapée et seules les tâches fictives de <code>useAuth</code> s'affichent. Les ajouts, suppressions et bascules de tâches échouent de même.</p></div></article>
+      <article><div><span class="tag r">Erreur</span></div><div><h3>Routes <code>/api/tasks</code> et <code>/api/purchase-orders</code> absentes</h3><p><code>App.vue</code> appelle <code>/api/tasks</code> à chaque chargement et reçoit une 404 ; l'erreur est rattrapée et seules les tâches intégrées de <code>useTasks</code> s'affichent. Les ajouts de tâches échouent de même ; la suppression et la bascule des tâches intégrées restent locales et n'appellent pas l'API.</p></div></article>
       <article><div><span class="tag r">Erreur</span></div><div><h3>Composant <code>PurchaseOrderModal</code> introuvable</h3><p><code>Dashboard.vue</code> l'utilise (ligne 289) sans l'importer, et le fichier n'existe pas : le formulaire de bon de commande que les boutons « Create PO » doivent ouvrir ne peut pas s'afficher, et Vue le signale dans la console.</p></div></article>
       <article><div><span class="tag a">Écart</span></div><div><h3><code>Backlog.vue</code> n'a ni route ni onglet</h3><p>La vue existe et appelle l'API, mais <code>main.js</code> ne la déclare pas : <code>/backlog</code> n'affiche rien.</p></div></article>
       <article><div><span class="tag a">Écart</span></div><div><h3><code>Reports.vue</code> contourne <code>api.js</code></h3><p>Seule vue en Options API, elle appelle l'API avec axios et une URL en dur, et ignore la barre de filtres pourtant affichée.</p></div></article>

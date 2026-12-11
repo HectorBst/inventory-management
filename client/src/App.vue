@@ -61,7 +61,7 @@
 <script>
 import { ref, onMounted, computed } from 'vue'
 import { api } from './api'
-import { useAuth } from './composables/useAuth'
+import { useTasks } from './composables/useTasks'
 import { useI18n } from './composables/useI18n'
 import FilterBar from './components/FilterBar.vue'
 import ProfileMenu from './components/ProfileMenu.vue'
@@ -79,15 +79,15 @@ export default {
     LanguageSwitcher
   },
   setup() {
-    const { currentUser } = useAuth()
+    const { builtInTasks, isBuiltInTask, deleteBuiltInTask, toggleBuiltInTask } = useTasks()
     const { t } = useI18n()
     const showProfileDetails = ref(false)
     const showTasks = ref(false)
     const apiTasks = ref([])
 
-    // Merge mock tasks from currentUser with API tasks
+    // Built-in tasks (local state from useTasks) followed by the tasks served by the API
     const tasks = computed(() => {
-      return [...currentUser.value.tasks, ...apiTasks.value]
+      return [...builtInTasks.value, ...apiTasks.value]
     })
 
     const loadTasks = async () => {
@@ -110,15 +110,10 @@ export default {
 
     const deleteTask = async (taskId) => {
       try {
-        // Check if it's a mock task (from currentUser)
-        const isMockTask = currentUser.value.tasks.some(t => t.id === taskId)
-
-        if (isMockTask) {
-          // Remove from mock tasks
-          const index = currentUser.value.tasks.findIndex(t => t.id === taskId)
-          if (index !== -1) {
-            currentUser.value.tasks.splice(index, 1)
-          }
+        // Built-in tasks are local state, not served by the backend: they must never
+        // reach /api/tasks (it would answer 404)
+        if (isBuiltInTask(taskId)) {
+          deleteBuiltInTask(taskId)
         } else {
           // Remove from API tasks
           await api.deleteTask(taskId)
@@ -131,12 +126,9 @@ export default {
 
     const toggleTask = async (taskId) => {
       try {
-        // Check if it's a mock task (from currentUser)
-        const mockTask = currentUser.value.tasks.find(t => t.id === taskId)
-
-        if (mockTask) {
-          // Toggle mock task status
-          mockTask.status = mockTask.status === 'pending' ? 'completed' : 'pending'
+        // Built-in tasks are local state, not served by the backend: no request for them
+        if (isBuiltInTask(taskId)) {
+          toggleBuiltInTask(taskId)
         } else {
           // Toggle API task
           const updatedTask = await api.toggleTask(taskId)

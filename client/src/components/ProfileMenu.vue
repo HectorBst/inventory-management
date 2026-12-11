@@ -74,19 +74,19 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { useAuth } from '../composables/useAuth'
+import { useTasks } from '../composables/useTasks'
 import { useI18n } from '../composables/useI18n'
 
 const { currentUser, logout, getInitials } = useAuth()
 const { t } = useI18n()
+// Counts built-in tasks only (tasks served by the API were never counted here);
+// follows their deletions and completions
+const { pendingBuiltInTaskCount: pendingTaskCount } = useTasks()
 
 const isDropdownOpen = ref(false)
 const emit = defineEmits(['show-profile-details', 'show-tasks'])
-
-const pendingTaskCount = computed(() => {
-  return currentUser.value.tasks.filter(task => task.status === 'pending').length
-})
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value
